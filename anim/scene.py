@@ -1,252 +1,338 @@
 # engine: blender
-# THE THING IN THE WALL — 60-second cinematic 3D horror short
-import bpy, math, os
-from mathutils import Vector
+# Cerita 30 detik: Ty melihat bintang jatuh, berjalan ke sana, memungutnya, lalu melepasnya ke langit.
+# Butuh assets/FROCKS.zip (atau zip lain) berisi Ty.fbx, idle.fbx, walking.fbx, jump.fbx.
+import bpy
+import math
+import os
+import random
+import mathutils
+
+random.seed(7)
+FPS = 24
+END = 720
+SPEED = 24.0 / 30.0      # animasi Mixamo 30 fps -> adegan 24 fps
+FACE_DEG = 90            # putar kalau Ty berjalan mundur: coba -90
+TY_HEIGHT = 1.8
+ASSETS = os.path.join(os.getcwd(), "assets")
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
-# Support both legacy Eevee and Eevee Next (Blender 4.x+).
-engine_ids = {item.identifier for item in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items}
-scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in engine_ids else "BLENDER_EEVEE"
-if hasattr(scene, "eevee"):
-    eevee = scene.eevee
-    if hasattr(eevee, "taa_render_samples"):
-        eevee.taa_render_samples = 8
-    if hasattr(eevee, "use_gtao"):
-        eevee.use_gtao = True
-    if hasattr(eevee, "gtao_distance"):
-        eevee.gtao_distance = 3
-    if hasattr(eevee, "gtao_factor"):
-        eevee.gtao_factor = 1.35
-scene.render.resolution_x = 640
-scene.render.resolution_y = 360
-scene.render.resolution_percentage = 100
-scene.render.fps = 24
-scene.frame_start = 1
-scene.frame_end = 1440
-scene.render.image_settings.file_format = 'PNG'
-scene.render.image_settings.color_mode = 'RGB'
-scene.render.filepath = os.environ["FRAMES_DIR"] + "/"
-scene.render.film_transparent = False
-view_transforms = {item.name for item in scene.view_settings.bl_rna.properties["view_transform"].enum_items}
-scene.view_settings.view_transform = "AgX" if "AgX" in view_transforms else "Filmic"
-look_items = {item.name for item in scene.view_settings.bl_rna.properties["look"].enum_items}
-if "AgX - Medium High Contrast" in look_items:
-    scene.view_settings.look = "AgX - Medium High Contrast"
-elif "Medium High Contrast" in look_items:
-    scene.view_settings.look = "Medium High Contrast"
-scene.display.shading.light = 'STUDIO'
-scene.camera = None
-scene.world = bpy.data.worlds.new("Night atmosphere")
-scene.world.use_nodes = True
-scene.world.node_tree.nodes["Background"].inputs[0].default_value = (0.009, 0.016, 0.028, 1)
-scene.world.node_tree.nodes["Background"].inputs[1].default_value = 0.18
 
-def mat(name, color, rough=0.72, metallic=0.0, emission=None, strength=0.0):
+
+def find(name):
+    for dp, _, fs in os.walk(ASSETS):
+        for f in fs:
+            if f.lower() == name.lower():
+                return os.path.join(dp, f)
+    raise SystemExit("File tidak ditemukan di assets: " + name)
+
+
+def link(o):
+    scene.collection.objects.link(o)
+    return o
+
+
+def mat_pbr(name, color, rough=0.6, metal=0.0):
     m = bpy.data.materials.new(name)
-    m.diffuse_color = (*color, 1)
     m.use_nodes = True
-    bs = m.node_tree.nodes.get("Principled BSDF")
-    bs.inputs["Base Color"].default_value = (*color, 1)
-    bs.inputs["Roughness"].default_value = rough
-    bs.inputs["Metallic"].default_value = metallic
-    if emission:
-        # Blender 4/5 changed the Principled BSDF socket label.
-        emission_socket = bs.inputs.get("Emission Color") or bs.inputs.get("Emission")
-        strength_socket = bs.inputs.get("Emission Strength")
-        if emission_socket is not None:
-            emission_socket.default_value = (*emission, 1)
-        if strength_socket is not None:
-            strength_socket.default_value = strength
+    b = m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (*color, 1)
+    b.inputs["Roughness"].default_value = rough
+    b.inputs["Metallic"].default_value = metal
     return m
 
-wall = mat("Aged blue plaster", (0.095,0.14,0.17))
-wall_dark = mat("Passage darkness", (0.008,0.014,0.02))
-floor_mat = mat("Old walnut floor", (0.105,0.055,0.032))
-wood = mat("Worn dark timber", (0.16,0.085,0.045))
-wood_light = mat("Scratched wood", (0.28,0.16,0.085))
-cloth = mat("Daniel olive jacket", (0.12,0.17,0.12))
-shirt = mat("Daniel charcoal shirt", (0.025,0.035,0.045))
-pants = mat("Dark denim", (0.035,0.055,0.075))
-skin = mat("Warm skin", (0.48,0.28,0.19))
-hair = mat("Dark brown hair", (0.035,0.022,0.018))
-eye = mat("Eyes", (0.012,0.009,0.007), 0.25)
-pale = mat("Pale worn skin", (0.31,0.27,0.23))
-rag = mat("Old stained shirt", (0.22,0.19,0.15))
-black = mat("Deep shadow", (0.002,0.003,0.005))
-metal = mat("Aged metal", (0.12,0.15,0.16), 0.36, 0.72)
-warm = mat("Warm practical light", (0.9,0.55,0.23), 0.3, 0.0, (1.0,0.36,0.08), 2.5)
-cold = mat("Cold moonlight", (0.19,0.34,0.52), 0.4, 0.0, (0.08,0.2,0.38), 0.55)
-photo_mat = mat("Old photograph", (0.42,0.32,0.21))
 
-def cube(name, loc, scale, material, bevel=0.0):
-    bpy.ops.mesh.primitive_cube_add(size=1, location=loc)
-    o=bpy.context.object; o.name=name; o.dimensions=scale
-    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    if material: o.data.materials.append(material)
-    if bevel:
-        mod=o.modifiers.new("Soft worn edges","BEVEL"); mod.width=bevel; mod.segments=2
-        o.modifiers.new("Weighted corner normals","WEIGHTED_NORMAL")
+def mat_emit(name, color, strength):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    e = nt.nodes.new("ShaderNodeEmission")
+    e.inputs["Color"].default_value = (*color, 1)
+    e.inputs["Strength"].default_value = strength
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    nt.links.new(e.outputs["Emission"], out.inputs["Surface"])
+    return m, e
+
+
+def prim(kind, mat, loc=(0, 0, 0), scale=(1, 1, 1), smooth=True, **kw):
+    if kind == 'sphere':
+        bpy.ops.mesh.primitive_uv_sphere_add(location=loc, **kw)
+    elif kind == 'cyl':
+        bpy.ops.mesh.primitive_cylinder_add(location=loc, **kw)
+    else:
+        bpy.ops.mesh.primitive_cone_add(location=loc, **kw)
+    o = bpy.context.object
+    o.scale = scale
+    o.data.materials.append(mat)
+    if smooth:
+        bpy.ops.object.shade_smooth()
     return o
 
-def uv(name, loc, scale, material, seg=20, rings=12):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=seg, ring_count=rings, radius=1, location=loc)
-    o=bpy.context.object; o.name=name; o.scale=scale
-    if material: o.data.materials.append(material)
-    bpy.ops.object.shade_smooth()
-    return o
 
-def cyl(name, a, b, radius, material, vertices=12):
-    mid=(Vector(a)+Vector(b))/2
-    direction=Vector(b)-Vector(a)
-    bpy.ops.mesh.primitive_cylinder_add(vertices=vertices, radius=radius, depth=direction.length, location=mid)
-    o=bpy.context.object; o.name=name; o.rotation_mode='QUATERNION'
-    o.rotation_quaternion=direction.to_track_quat('Z','Y')
-    if material: o.data.materials.append(material)
-    bevel=o.modifiers.new("Rounded edges","BEVEL"); bevel.width=0.035; bevel.segments=2
-    o.modifiers.new("Normals","WEIGHTED_NORMAL")
-    return o
+def gz(x, y):
+    return -(x * x + y * y) / 120.0
 
-def area(name, loc, target, color, power, size):
-    bpy.ops.object.light_add(type='AREA', location=loc)
-    l=bpy.context.object; l.name=name; l.data.energy=power; l.data.shape='DISK'; l.data.size=size; l.data.color=color
-    l.rotation_euler=(Vector(target)-l.location).to_track_quat('-Z','Y').to_euler()
-    return l
 
-def point(name, loc, color, power, radius):
-    bpy.ops.object.light_add(type='POINT', location=loc)
-    l=bpy.context.object; l.name=name; l.data.energy=power; l.data.color=color; l.data.shadow_soft_size=radius
-    return l
+def kloc(o, f, v):
+    o.location = v
+    o.keyframe_insert("location", frame=f)
 
-def look(obj, target):
-    obj.rotation_euler=(Vector(target)-obj.location).to_track_quat('-Z','Y').to_euler()
 
-# Main set: one neglected bedroom, with a concealed passage beyond the back wall.
-cube("Bedroom floor",(0,0,0),(9,9,0.22),floor_mat,0.06)
-cube("Back wall left",(-3.35,4.15,1.65),(2.3,0.28,3.3),wall,0.04)
-cube("Back wall right",(1.75,4.15,1.65),(4.9,0.28,3.3),wall,0.04)
-cube("Back wall lintel",(-1.6,4.15,3.08),(1.2,0.28,0.45),wall,0.04)
-cube("Left wall",(-4.45,0,1.65),(0.25,8.3,3.3),wall,0.04)
-cube("Right wall",(4.45,0,1.65),(0.25,8.3,3.3),wall,0.04)
-cube("Ceiling",(0,0,3.35),(9,8.8,0.18),wall_dark)
-cube("Passage floor",(-1.75,6.55,0.0),(2.5,5.0,0.18),wood)
-cube("Passage left wall",(-3.05,6.6,1.55),(0.15,5.2,3.1),wall_dark)
-cube("Passage right wall",(-0.45,6.6,1.55),(0.15,5.2,3.1),wall_dark)
-cube("Passage ceiling",(-1.75,6.6,3.05),(2.7,5.2,0.15),wall_dark)
-panel=cube("Concealed wall panel",(-1.75,3.98,1.52),(1.55,0.12,2.9),wood,0.035)
-panel.location.x=-1.75; panel.keyframe_insert("location",frame=1)
-panel.location.x=-1.75; panel.keyframe_insert("location",frame=480)
-panel.location.x=-3.05; panel.keyframe_insert("location",frame=650)
-panel.keyframe_insert("location",frame=1440)
-wardrobe=cube("Tall wardrobe",(-3.25,2.45,1.32),(1.25,1.15,2.55),wood,0.06)
-for z in (0.75,1.55,2.3):
-    cube("Wardrobe inset",(-3.25,1.86,z),(0.9,0.035,0.58),wood_light,0.025)
-for z in (0.75,1.55,2.3):
-    uv("Brass wardrobe knob",(-2.91,1.82,z),(0.045,0.035,0.045),metal,12,8)
-bed=cube("Unmade bed frame",(2.4,2.15,0.42),(2.2,2.8,0.48),wood,0.08)
-cube("Old mattress",(2.4,2.1,0.72),(2.08,2.55,0.25),mat("Dusty linen",(0.28,0.27,0.23)),0.08)
-cube("Rumpled blanket",(2.4,1.8,0.89),(2.0,1.5,0.16),mat("Faded blanket",(0.11,0.16,0.19)),0.12)
-cube("Bedside table",(3.75,1.9,0.55),(0.75,0.72,1.0),wood,0.05)
-cube("Small lamp base",(3.75,1.9,1.12),(0.28,0.28,0.12),metal,0.03)
-uv("Lamp shade",(3.75,1.9,1.35),(0.27,0.27,0.24),warm)
-point("Weak bedside lamp",(3.75,1.65,1.5),(1.0,0.53,0.27),38,0.5)
-cube("Photo frame",(3.45,1.48,1.18),(0.36,0.045,0.48),wood_light,0.025)
-cube("Photograph",(3.45,1.45,1.18),(0.29,0.018,0.40),photo_mat,0.008)
-for i in range(9):
-    x=-0.3+(i%3)*0.18; z=0.8+(i//3)*0.22
-    cyl("Fine wall scratch",(x,3.99,z),(x+0.06,3.99,z+0.13),0.009,wood_light,6)
-
-def make_daniel():
-    x,y=0.65,1.05
-    for side in (-1,1):
-        sx=x+side*0.19
-        cyl("Daniel denim leg",(sx,y,0.23),(sx+side*0.025,y,0.92),0.115,pants)
-        cube("Daniel boot",(sx,y-0.12,0.12),(0.26,0.43,0.19),black,0.045)
-    torso=cube("Daniel olive jacket",(x,y,1.25),(0.78,0.42,0.88),cloth,0.16)
-    cube("Dark shirt",(x,y-0.225,1.28),(0.31,0.035,0.65),shirt,0.04)
-    cyl("Daniel neck",(x,y,1.72),(x,y,1.9),0.13,skin)
-    head=uv("Daniel head",(x,y-0.02,2.08),(0.29,0.27,0.38),skin,24,16)
-    uv("Daniel hair",(x,y+0.015,2.31),(0.31,0.28,0.22),hair,24,12)
-    for i in range(5):
-        uv("Messy hair lock",(x-0.19+i*0.09,y-0.245,2.28+(i%2)*0.05),(0.08,0.09,0.16),hair,12,8)
-    for side in (-1,1):
-        uv("Daniel eye",(x+side*0.105,y-0.267,2.12),(0.035,0.018,0.025),eye,12,8)
-        cyl("Daniel brow",(x+side*0.06,y-0.27,2.19),(x+side*0.15,y-0.26,2.2),0.018,hair,8)
-    for side in (-1,1):
-        shoulder=(x+side*0.43,y,1.52)
-        elbow=(x+side*0.53,y-0.03,1.12)
-        hand=(x+side*0.55,y-0.09,0.95)
-        cyl("Jacket sleeve",shoulder,elbow,0.12,cloth)
-        cyl("Daniel hand",elbow,hand,0.075,skin)
-    flashlight=cyl("Flashlight",(x+0.55,y-0.11,0.92),(x+0.55,y-0.33,0.92),0.055,metal,16)
-    point("Flashlight glow",(x+0.55,y-0.58,0.92),(0.72,0.84,1.0),95,0.35)
-    cube("Jacket pocket",(x-0.21,y-0.218,1.36),(0.18,0.025,0.19),wood,0.015)
-    return head
-
-daniel_head=make_daniel()
-ghost_x,ghost_y=-1.75,7.7
-for side in (-1,1):
-    gx=ghost_x+side*0.13
-    cyl("Hidden man's trouser leg",(gx,ghost_y,0.18),(gx,ghost_y,0.85),0.075,black)
-    uv("Bare foot",(gx,ghost_y-0.08,0.1),(0.09,0.16,0.055),pale,12,8)
-cube("Hidden man's old shirt",(ghost_x,ghost_y,1.18),(0.48,0.3,0.72),rag,0.1)
-cyl("Hidden man's neck",(ghost_x,ghost_y,1.52),(ghost_x,ghost_y,1.67),0.09,pale)
-uv("Hidden man's face",(ghost_x,ghost_y-0.03,1.86),(0.21,0.2,0.29),pale,20,12)
-uv("Long dark hair",(ghost_x,ghost_y+0.015,2.08),(0.24,0.22,0.22),hair,20,12)
-for side in (-1,1):
-    uv("Hidden man's eye",(ghost_x+side*0.075,ghost_y-0.22,1.9),(0.024,0.014,0.018),warm,10,6)
-    cyl("Hidden man's arm",(ghost_x+side*0.22,ghost_y,1.42),(ghost_x+side*0.29,ghost_y-0.04,0.92),0.065,rag)
-cube("Dark viewing slit",(-1.75,4.26,1.85),(0.19,0.025,0.11),black)
-for side in (-1,1):
-    uv("Watching eye glint",(-1.75+side*0.045,4.235,1.86),(0.018,0.012,0.012),warm,10,6)
-
-area("Moonlight key",(-3.8,-1.5,4.8),(0.5,1.0,1.0),(0.36,0.52,0.72),520,4.0)
-area("Soft interior fill",(2.8,-3.0,3.0),(0.0,1.5,1.2),(0.30,0.42,0.56),170,3.5)
-area("Passage rim",(-1.8,8.8,2.7),(-1.8,5.0,1.4),(0.22,0.31,0.42),65,1.0)
-area("Daniel edge light",(1.5,2.7,3.1),(0.5,1.0,1.5),(0.48,0.60,0.74),90,2.0)
-point("Corridor pin light",(-1.8,5.4,2.4),(0.26,0.36,0.48),24,0.3)
-
-bpy.ops.object.camera_add(location=(0,-8.8,3.0))
-cam=bpy.context.object; cam.name="Cinematic camera"; cam.data.lens=42; scene.camera=cam
-cam.data.dof.use_dof=True; cam.data.dof.aperture_fstop=3.2; cam.data.dof.focus_object=daniel_head
-
-def camera_key(frame, loc, target, lens):
-    cam.location=loc; look(cam,target); cam.data.lens=lens
-    cam.keyframe_insert("location",frame=frame)
-    cam.keyframe_insert("rotation_euler",frame=frame)
-    cam.data.keyframe_insert("lens",frame=frame)
-
-camera_key(1,(0.2,-8.8,3.0),(0.0,1.5,1.35),38)
-camera_key(240,(0.0,-6.8,2.7),(0.0,1.7,1.45),43)
-camera_key(241,(1.5,-5.6,2.45),(0.45,1.5,1.65),52)
-camera_key(480,(0.9,-4.2,2.25),(0.1,3.7,1.65),58)
-camera_key(481,(1.0,-4.0,2.3),(-1.7,3.9,1.45),48)
-camera_key(768,(-0.2,-2.4,2.1),(-1.75,5.9,1.5),38)
-camera_key(769,(-0.1,-1.8,2.05),(-1.75,6.7,1.7),36)
-camera_key(1080,(-0.9,2.0,1.9),(-1.75,7.6,1.75),50)
-camera_key(1081,(3.8,0.7,1.9),(3.45,1.45,1.18),72)
-camera_key(1295,(1.4,-3.1,2.25),(0.65,1.0,2.0),68)
-camera_key(1296,(-0.4,-1.6,2.0),(-1.75,4.22,1.86),74)
-camera_key(1440,(-1.2,1.0,1.95),(-1.75,4.22,1.86),86)
-
-wardrobe.location.x=-3.25; wardrobe.keyframe_insert("location",frame=1)
-wardrobe.location.x=-3.25; wardrobe.keyframe_insert("location",frame=500)
-wardrobe.location.x=-4.15; wardrobe.keyframe_insert("location",frame=640)
-wardrobe.keyframe_insert("location",frame=1440)
-for obj in bpy.data.objects:
-    if obj.name.startswith("Hidden man's face"):
-        obj.location.y=ghost_y; obj.keyframe_insert("location",frame=1296)
-        obj.location.y=ghost_y-0.16; obj.keyframe_insert("location",frame=1440)
-
-for obj in (cam, panel, wardrobe):
-    if obj.animation_data and obj.animation_data.action:
-        try:
-            for fc in obj.animation_data.action.fcurves:
+def linear(*objs):
+    for o in objs:
+        ad = o.animation_data
+        if ad and ad.action:
+            for fc in ad.action.fcurves:
                 for kp in fc.keyframe_points:
-                    kp.interpolation = "BEZIER"
-        except (AttributeError, TypeError):
-            pass
+                    kp.interpolation = 'LINEAR'
 
-scene.render.filepath=os.environ["FRAMES_DIR"] + "/"
-scene.frame_set(1)
+
+# ---------- pengaturan render ----------
+scene.render.fps = FPS
+scene.frame_start = 1
+scene.frame_end = END
+scene.render.resolution_x = 540
+scene.render.resolution_y = 960
+scene.render.image_settings.file_format = 'PNG'
+scene.render.filepath = os.environ["FRAMES_DIR"] + "/"
+scene.render.engine = 'CYCLES'
+cy = scene.cycles
+cy.device = 'CPU'
+cy.samples = 16
+cy.use_adaptive_sampling = True
+cy.max_bounces = 4
+try:
+    cy.use_denoising = True
+    cy.denoiser = 'OPENIMAGEDENOISE'
+except Exception:
+    pass
+scene.render.use_persistent_data = True
+
+# ---------- langit ----------
+w = bpy.data.worlds.new("Langit")
+scene.world = w
+w.use_nodes = True
+nt = w.node_tree
+bg = nt.nodes["Background"]
+tc = nt.nodes.new("ShaderNodeTexCoord")
+sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+ramp = nt.nodes.new("ShaderNodeValToRGB")
+nt.links.new(tc.outputs["Generated"], sep.inputs["Vector"])
+nt.links.new(sep.outputs["Z"], ramp.inputs["Fac"])
+nt.links.new(ramp.outputs["Color"], bg.inputs["Color"])
+ramp.color_ramp.elements[0].position = 0.0
+ramp.color_ramp.elements[0].color = (0.16, 0.08, 0.22, 1)
+ramp.color_ramp.elements[1].position = 0.75
+ramp.color_ramp.elements[1].color = (0.01, 0.02, 0.09, 1)
+bg.inputs["Strength"].default_value = 0.6
+
+# ---------- lingkungan ----------
+grass = mat_pbr("Rumput", (0.07, 0.22, 0.14), 0.9)
+prim('sphere', grass, loc=(0, 0, -60), radius=60, segments=96, ring_count=48)
+moon, _ = mat_emit("Bulan", (1, 0.93, 0.75), 4)
+prim('sphere', moon, loc=(-14, 70, 30), radius=5, segments=32, ring_count=16)
+
+star_small, _ = mat_emit("BintangKecil", (1, 1, 0.9), 4)
+bpy.ops.mesh.primitive_ico_sphere_add(radius=0.15, subdivisions=1, location=(0, 0, -500))
+base = bpy.context.object
+base.data.materials.append(star_small)
+star_mesh = base.data
+bpy.data.objects.remove(base)
+for i in range(220):
+    x = random.uniform(-70, 70)
+    y = random.uniform(45, 95)
+    z = random.uniform(10, 75)
+    o = bpy.data.objects.new("s%d" % i, star_mesh)
+    o.location = (x, y, z)
+    s = (math.sqrt(x * x + y * y + z * z) / 50) * random.uniform(0.5, 1.4)
+    o.scale = (s, s, s)
+    link(o)
+
+dark = mat_pbr("Pohon", (0.03, 0.12, 0.09), 0.9)
+trunk = mat_pbr("Batang", (0.12, 0.07, 0.05), 0.9)
+for i in range(16):
+    x = random.uniform(-14, 12)
+    y = random.uniform(3.5, 12)
+    s = random.uniform(0.8, 1.6)
+    z = gz(x, y)
+    prim('cyl', trunk, loc=(x, y, z + 0.3 * s), scale=(s, s, s), smooth=False, radius=0.12, depth=0.6, vertices=6)
+    prim('cone', dark, loc=(x, y, z + 1.2 * s), scale=(s, s, s), smooth=False, radius1=0.7, depth=1.6, vertices=7)
+    prim('cone', dark, loc=(x, y, z + 1.9 * s), scale=(s, s, s), smooth=False, radius1=0.5, depth=1.3, vertices=7)
+
+# ---------- cahaya ----------
+moonlight = bpy.data.lights.new("CahayaBulan", 'SUN')
+moonlight.energy = 2.5
+moonlight.color = (0.55, 0.65, 1.0)
+mo = link(bpy.data.objects.new("CahayaBulan", moonlight))
+mo.rotation_euler = (math.radians(-55), 0, math.radians(-35))
+fill = bpy.data.lights.new("Isi", 'SUN')
+fill.energy = 0.6
+fill.color = (0.35, 0.45, 0.9)
+fo = link(bpy.data.objects.new("Isi", fill))
+fo.rotation_euler = (math.radians(60), 0, math.radians(20))
+
+# ---------- karakter Ty ----------
+before = set(bpy.data.objects)
+bpy.ops.import_scene.fbx(filepath=find("Ty.fbx"))
+new = [o for o in bpy.data.objects if o not in before]
+bpy.context.view_layer.update()
+arm = next(o for o in new if o.type == 'ARMATURE')
+meshes = [o for o in new if o.type == 'MESH']
+zs = []
+for m in meshes:
+    for c in m.bound_box:
+        zs.append((m.matrix_world @ mathutils.Vector(c)).z)
+zmin, zmax = min(zs), max(zs)
+factor = TY_HEIGHT / max(zmax - zmin, 0.001)
+arm.location.z -= zmin
+
+root = link(bpy.data.objects.new("Ty", None))
+root.scale = (factor, factor, factor)
+root.rotation_euler = (0, 0, math.radians(FACE_DEG))
+arm.parent = root
+for m in meshes:
+    if m.parent is None:
+        m.parent = root
+
+
+def flatten_root(action):
+    cands = [fc for fc in action.fcurves if "Hips" in fc.data_path and fc.data_path.endswith(".location")]
+    if len(cands) < 3:
+        return
+    means = [sum(k.co[1] for k in fc.keyframe_points) / max(1, len(fc.keyframe_points)) for fc in cands]
+    keep = max(range(len(cands)), key=lambda i: abs(means[i]))
+    for i, fc in enumerate(cands):
+        if i == keep:
+            continue
+        v = fc.keyframe_points[0].co[1]
+        for k in fc.keyframe_points:
+            k.co[1] = v
+            k.handle_left[1] = v
+            k.handle_right[1] = v
+        fc.update()
+
+
+def load_action(fname, tag):
+    b = set(bpy.data.objects)
+    bpy.ops.import_scene.fbx(filepath=find(fname))
+    added = [o for o in bpy.data.objects if o not in b]
+    act = None
+    for o in added:
+        if o.type == 'ARMATURE' and o.animation_data and o.animation_data.action:
+            act = o.animation_data.action
+    if act is None:
+        raise SystemExit("Tidak ada animasi di " + fname)
+    act.name = tag
+    act.use_fake_user = True
+    flatten_root(act)
+    for o in added:
+        bpy.data.objects.remove(o, do_unlink=True)
+    return act
+
+
+a_idle = load_action("idle.fbx", "idle")
+a_walk = load_action("walking.fbx", "walking")
+a_jump = load_action("jump.fbx", "jump")
+
+# FBX bisa mengubah pengaturan adegan, kembalikan
+scene.render.fps = FPS
+scene.frame_start = 1
+scene.frame_end = END
+
+arm.animation_data_clear()
+ad = arm.animation_data_create()
+
+
+def add_strip(action, start, until=None, blend=8):
+    tr = ad.nla_tracks.new()
+    st = tr.strips.new(action.name, int(start), action)
+    st.scale = SPEED
+    st.blend_type = 'REPLACE'
+    st.use_auto_blend = False
+    if start > 1:
+        st.blend_in = blend
+    if until:
+        length = st.frame_end - st.frame_start
+        st.repeat = max(1.0, (until - start) / length + 1.0)
+    return st
+
+
+add_strip(a_idle, 1, END)
+add_strip(a_walk, 240, 500)
+add_strip(a_idle, 480, END)
+add_strip(a_jump, 600)
+
+# gerak Ty di tanah
+kloc(root, 1, (-8, 0, gz(-8, 0)))
+kloc(root, 240, (-8, 0, gz(-8, 0)))
+for f in range(264, 481, 24):
+    x = -8 + 12.6 * (f - 240) / 240.0
+    kloc(root, f, (x, 0, gz(x, 0)))
+kloc(root, END, (4.6, 0, gz(4.6, 0)))
+linear(root)
+
+# ---------- bintang ----------
+star_m, star_e = mat_emit("Bintang", (1, 0.85, 0.3), 10)
+star = prim('sphere', star_m, loc=(0, 0, 0), radius=0.2, segments=24, ring_count=12)
+sl = bpy.data.lights.new("CahayaBintang", 'POINT')
+sl.color = (1, 0.85, 0.4)
+sl.shadow_soft_size = 0.3
+slo = link(bpy.data.objects.new("CahayaBintang", sl))
+slo.parent = star
+
+for f, p in [(1, (-22, 45, 40)), (144, (-22, 45, 40)), (192, (-8, 22.5, 20)), (240, (6, 0, -0.1)),
+             (480, (6, 0, -0.1)), (540, (6, 0, 0.3)), (600, (5.35, 0, 1.15)), (624, (5.35, 0, 1.15)),
+             (END, (6, 10, 30))]:
+    kloc(star, f, p)
+for f, s in [(1, 1.0), (624, 1.0), (END, 0.5)]:
+    star.scale = (s, s, s)
+    star.keyframe_insert("scale", frame=f)
+linear(star)
+for f, e in [(1, 0), (144, 100), (240, 150), (480, 300), (540, 600), (600, 900), (END, 150)]:
+    sl.energy = e
+    sl.keyframe_insert("energy", frame=f)
+for f, e in [(1, 10), (540, 10), (600, 20), (END, 6)]:
+    star_e.inputs["Strength"].default_value = e
+    star_e.inputs["Strength"].keyframe_insert("default_value", frame=f)
+
+# ---------- kamera ----------
+cd = bpy.data.cameras.new("Kamera")
+cd.lens = 32
+cam = link(bpy.data.objects.new("Kamera", cd))
+scene.camera = cam
+tgt = link(bpy.data.objects.new("Target", None))
+c = cam.constraints.new('TRACK_TO')
+c.target = tgt
+c.track_axis = 'TRACK_NEGATIVE_Z'
+c.up_axis = 'UP_Y'
+cd.dof.use_dof = True
+cd.dof.focus_object = tgt
+cd.dof.aperture_fstop = 2.8
+
+shots = [
+    (1, (-3, -7, 1.4), (-7.5, 0, 1.1)),
+    (144, (-5, -5.5, 1.3), (-7.8, 0, 1.2)),
+    (192, (-5.5, -5, 1.2), (-8, 22.5, 20)),
+    (240, (-5.5, -5, 1.2), (6, 0, -0.1)),
+    (252, (-5.2, -5, 1.2), (-6.2, 0, 1.0)),
+]
+for f in range(276, 481, 24):
+    rx = -8 + 12.6 * (f - 240) / 240.0
+    shots.append((f, (rx + 2.2, -5, 1.2), (rx + 1.2, 0, 1.0)))
+shots += [
+    (540, (6.2, -3.4, 1.2), (5.6, 0, 1.1)),
+    (600, (6.2, -3.4, 1.2), (5.4, 0, 1.2)),
+    (END, (5.4, -4.2, 1.0), (6, 10, 26)),
+]
+for f, cp, tp in shots:
+    kloc(cam, f, cp)
+    kloc(tgt, f, tp)
+linear(cam, tgt)
+
+# ---------- render ----------
+try:
+    scene.view_settings.view_transform = 'AgX'
+except Exception:
+    pass
 bpy.ops.render.render(animation=True)
