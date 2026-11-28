@@ -32,6 +32,18 @@ def link(o):
     return o
 
 
+def fcurves_of(action):
+    # Blender 4.3 ke bawah: action.fcurves. Blender 4.4+/5.0: layers -> strips -> channelbags.
+    if hasattr(action, "fcurves"):
+        return list(action.fcurves)
+    out = []
+    for layer in action.layers:
+        for strip in layer.strips:
+            for cb in strip.channelbags:
+                out.extend(cb.fcurves)
+    return out
+
+
 def mat_pbr(name, color, rough=0.6, metal=0.0):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
@@ -83,7 +95,7 @@ def linear(*objs):
     for o in objs:
         ad = o.animation_data
         if ad and ad.action:
-            for fc in ad.action.fcurves:
+            for fc in fcurves_of(ad.action):
                 for kp in fc.keyframe_points:
                     kp.interpolation = 'LINEAR'
 
@@ -186,6 +198,7 @@ for m in meshes:
 zmin, zmax = min(zs), max(zs)
 factor = TY_HEIGHT / max(zmax - zmin, 0.001)
 arm.location.z -= zmin
+print("Tinggi Ty (asli):", zmax - zmin, "faktor:", factor)
 
 root = link(bpy.data.objects.new("Ty", None))
 root.scale = (factor, factor, factor)
@@ -197,7 +210,7 @@ for m in meshes:
 
 
 def flatten_root(action):
-    cands = [fc for fc in action.fcurves if "Hips" in fc.data_path and fc.data_path.endswith(".location")]
+    cands = [fc for fc in fcurves_of(action) if "Hips" in fc.data_path and fc.data_path.endswith(".location")]
     if len(cands) < 3:
         return
     means = [sum(k.co[1] for k in fc.keyframe_points) / max(1, len(fc.keyframe_points)) for fc in cands]
@@ -228,6 +241,7 @@ def load_action(fname, tag):
     flatten_root(act)
     for o in added:
         bpy.data.objects.remove(o, do_unlink=True)
+    print("Animasi dimuat:", fname, tuple(act.frame_range))
     return act
 
 
@@ -247,6 +261,8 @@ ad = arm.animation_data_create()
 def add_strip(action, start, until=None, blend=8):
     tr = ad.nla_tracks.new()
     st = tr.strips.new(action.name, int(start), action)
+    if hasattr(st, "action_slot") and st.action_slot is None and hasattr(action, "slots") and len(action.slots):
+        st.action_slot = action.slots[0]
     st.scale = SPEED
     st.blend_type = 'REPLACE'
     st.use_auto_blend = False
