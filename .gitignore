@@ -1,0 +1,7 @@
+work/
+out/
+frames/
+media/
+node_modules/
+.venv/
+fps.txt
