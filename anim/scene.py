@@ -1,4 +1,3 @@
-# Headless Linux runtime fix: see engines/blender.sh for EGL/OpenGL dependencies.
 # engine: blender
 # THE THING IN THE WALL — 60-second cinematic 3D horror short
 import bpy, math, os
