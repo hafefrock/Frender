@@ -15,6 +15,7 @@ FACE_DEG = 90            # putar kalau Ty berjalan mundur: coba -90
 TY_HEIGHT = 1.8
 ASSETS = os.path.join(os.getcwd(), "assets")
 
+print("Versi Blender:", bpy.app.version_string)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 
@@ -25,6 +26,24 @@ def find(name):
             if f.lower() == name.lower():
                 return os.path.join(dp, f)
     raise SystemExit("File tidak ditemukan di assets: " + name)
+
+
+def import_fbx(path):
+    d, n = os.path.split(path)
+    tries = []
+    if hasattr(bpy.ops.wm, "fbx_import"):
+        tries.append(("importer baru", lambda: bpy.ops.wm.fbx_import(filepath=path)))
+    tries.append(("legacy+files", lambda: bpy.ops.import_scene.fbx(filepath=path, directory=d, files=[{"name": n}])))
+    tries.append(("legacy", lambda: bpy.ops.import_scene.fbx(filepath=path)))
+    errs = []
+    for name, fn in tries:
+        try:
+            fn()
+            print("Impor FBX berhasil lewat:", name, "-", n)
+            return
+        except Exception as e:
+            errs.append(name + ": " + str(e).strip().splitlines()[-1][:160])
+    raise SystemExit("Impor FBX gagal: " + " | ".join(errs))
 
 
 def link(o):
@@ -186,7 +205,7 @@ fo.rotation_euler = (math.radians(60), 0, math.radians(20))
 
 # ---------- karakter Ty ----------
 before = set(bpy.data.objects)
-bpy.ops.import_scene.fbx(filepath=find("Ty.fbx"))
+import_fbx(find("Ty.fbx"))
 new = [o for o in bpy.data.objects if o not in before]
 bpy.context.view_layer.update()
 arm = next(o for o in new if o.type == 'ARMATURE')
@@ -228,7 +247,7 @@ def flatten_root(action):
 
 def load_action(fname, tag):
     b = set(bpy.data.objects)
-    bpy.ops.import_scene.fbx(filepath=find(fname))
+    import_fbx(find(fname))
     added = [o for o in bpy.data.objects if o not in b]
     act = None
     for o in added:

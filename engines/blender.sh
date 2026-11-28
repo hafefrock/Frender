@@ -11,11 +11,29 @@ for z in assets/*.zip; do
 done
 
 BL_VER=4.2.3
-if curl -fsSL --retry 3 -o blender.tar.xz "https://download.blender.org/release/Blender4.2/blender-${BL_VER}-linux-x64.tar.xz"; then
-  tar -xf blender.tar.xz
-  BLENDER="$PWD/blender-${BL_VER}-linux-x64/blender"
-else
-  echo "Unduh Blender resmi gagal, memakai versi apt"
+BASE="blender-${BL_VER}-linux-x64.tar.xz"
+MIRRORS=(
+  "https://download.blender.org/release/Blender4.2/$BASE"
+  "https://mirrors.ocf.berkeley.edu/blender/release/Blender4.2/$BASE"
+  "https://ftp.nluug.nl/pub/graphics/blender/release/Blender4.2/$BASE"
+  "https://mirror.clarkson.edu/blender/release/Blender4.2/$BASE"
+  "https://mirrors.dotsrc.org/blender/blender-release/Blender4.2/$BASE"
+)
+
+BLENDER=""
+for u in "${MIRRORS[@]}"; do
+  echo "Mencoba unduh Blender dari: $u"
+  rm -f blender.tar.xz
+  if curl -fL --retry 2 -A "Mozilla/5.0" -o blender.tar.xz "$u" && [ "$(stat -c%s blender.tar.xz)" -gt 100000000 ]; then
+    tar -xf blender.tar.xz
+    BLENDER="$PWD/blender-${BL_VER}-linux-x64/blender"
+    echo "Blender resmi berhasil diunduh"
+    break
+  fi
+done
+
+if [ -z "$BLENDER" ]; then
+  echo "Semua mirror gagal, memakai Blender dari apt"
   sudo apt-get install -y blender python3-numpy
   BLENDER=blender
 fi
