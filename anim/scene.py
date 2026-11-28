@@ -5,11 +5,19 @@ from mathutils import Vector
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
-scene.render.engine = 'BLENDER_EEVEE'
-scene.eevee.taa_render_samples = 8
-scene.eevee.use_gtao = True
-scene.eevee.gtao_distance = 3
-scene.eevee.gtao_factor = 1.35
+# Support both legacy Eevee and Eevee Next (Blender 4.x+).
+engine_ids = {item.identifier for item in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items}
+scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in engine_ids else "BLENDER_EEVEE"
+if hasattr(scene, "eevee"):
+    eevee = scene.eevee
+    if hasattr(eevee, "taa_render_samples"):
+        eevee.taa_render_samples = 8
+    if hasattr(eevee, "use_gtao"):
+        eevee.use_gtao = True
+    if hasattr(eevee, "gtao_distance"):
+        eevee.gtao_distance = 3
+    if hasattr(eevee, "gtao_factor"):
+        eevee.gtao_factor = 1.35
 scene.render.resolution_x = 640
 scene.render.resolution_y = 360
 scene.render.resolution_percentage = 100
@@ -20,8 +28,13 @@ scene.render.image_settings.file_format = 'PNG'
 scene.render.image_settings.color_mode = 'RGB'
 scene.render.filepath = os.environ["FRAMES_DIR"] + "/"
 scene.render.film_transparent = False
-scene.view_settings.view_transform = 'Filmic'
-scene.view_settings.look = 'Medium High Contrast'
+view_transforms = {item.name for item in scene.view_settings.bl_rna.properties["view_transform"].enum_items}
+scene.view_settings.view_transform = "AgX" if "AgX" in view_transforms else "Filmic"
+look_items = {item.name for item in scene.view_settings.bl_rna.properties["look"].enum_items}
+if "AgX - Medium High Contrast" in look_items:
+    scene.view_settings.look = "AgX - Medium High Contrast"
+elif "Medium High Contrast" in look_items:
+    scene.view_settings.look = "Medium High Contrast"
 scene.display.shading.light = 'STUDIO'
 scene.camera = None
 scene.world = bpy.data.worlds.new("Night atmosphere")
@@ -255,9 +268,13 @@ for obj in bpy.data.objects:
 # Gentle camera easing; preserve authored cuts.
 for obj in (cam, panel, wardrobe):
     if obj.animation_data and obj.animation_data.action:
-        for fc in obj.animation_data.action.fcurves:
-            for kp in fc.keyframe_points:
-                kp.interpolation='BEZIER'
+        try:
+            for fc in obj.animation_data.action.fcurves:
+                for kp in fc.keyframe_points:
+                    kp.interpolation = "BEZIER"
+        except (AttributeError, TypeError):
+            # Blender versions with layered Actions use their default interpolation.
+            pass
 
 # Frame output and render.
 scene.render.filepath=os.environ["FRAMES_DIR"] + "/"
