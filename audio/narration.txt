@@ -1,1 +1,24 @@
-Di ujung teluk, badai memadamkan mercusuar. Perahu-perahu nelayan terjebak di laut gelap. Nara tahu ayahnya ada di salah satunya. Ia berlari menembus hujan, menaiki tangga yang nyaris runtuh. Saat tangannya hampir menyerah, cahaya itu kembali menyala. Dan dari kejauhan, satu per satu, lampu perahu menjawab.
+THE THING IN THE WALL
+Narasi Bahasa Indonesia — durasi target 60 detik
+
+[00:00–00:10]
+Saat Daniel pindah ke rumah tua itu, pemiliknya hanya memberi satu peringatan: jangan pernah membongkar dinding kamar.
+
+[00:10–00:20]
+Namun setiap malam, tepat pukul dua lewat tujuh belas menit, terdengar tiga ketukan dari balik dinding.
+
+[00:20–00:32]
+Daniel menggeser lemari dan menemukan sebuah pintu sempit yang tersembunyi di baliknya.
+
+[00:32–00:45]
+Di dalam lorong gelap itu, ia menemukan tempat tidur, makanan lama, dan foto seorang penghuni yang menghilang dua belas tahun lalu.
+
+[00:45–00:54]
+Lalu ia melihat foto terbaru dirinya sendiri sedang tidur. Foto itu diambil dari dalam kamar.
+
+[00:54–01:00]
+Daniel menoleh ke dinding. Tiga ketukan terdengar lagi. Kali ini... dari belakangnya.
+
+Catatan produksi:
+- Naskah ini adalah panduan voice-over; workflow Blender saat ini merender video tanpa membuat file suara otomatis.
+- Jeda dan penekanan dibaca dengan tempo tegang, suara narator rendah dan tenang.
