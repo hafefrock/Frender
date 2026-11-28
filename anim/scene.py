@@ -2,75 +2,109 @@
 import bpy
 import math
 import os
-from mathutils import Vector
 
-# ============================================================
-# THE LAST LIGHT
-# 30-second vertical 3D animation for Frender
-# Blender / bpy | 24 fps | 9:16
-# ============================================================
-
-# Reset scene
-bpy.ops.object.select_all(action="SELECT")
-bpy.ops.object.delete(use_global=False)
-
+bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
-scene.frame_start = 1
-scene.frame_end = 720
-scene.render.fps = 24
+scene.render.engine = 'CYCLES'
+scene.cycles.samples = 16
+scene.cycles.use_denoising = False
 scene.render.resolution_x = 540
 scene.render.resolution_y = 960
-scene.render.resolution_percentage = 100
-scene.render.engine = "BLENDER_EEVEE_NEXT"
-scene.render.image_settings.file_format = "PNG"
-scene.render.filepath = os.environ["FRAMES_DIR"] + "/"
+scene.render.fps = 24
+scene.frame_start = 1
+scene.frame_end = 720
 
-# Keep rendering practical on standard CPU runners
-if hasattr(scene, "eevee"):
-    scene.eevee.taa_render_samples = 16
-
-scene.view_settings.view_transform = "Standard"
-scene.view_settings.look = "Medium High Contrast"
-scene.view_settings.exposure = 0
-scene.view_settings.gamma = 1
-
-# World
-world = bpy.data.worlds.new("Midnight World") if not bpy.data.worlds else bpy.data.worlds[0]
+world = bpy.data.worlds.new("Langit Malam")
 scene.world = world
 world.use_nodes = True
-world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.006, 0.012, 0.035, 1)
-world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.25
+world.node_tree.nodes["Background"].inputs[0].default_value = (0.015, 0.025, 0.08, 1)
 
-# ---------- Helpers ----------
-def material(name, color, metallic=0.0, roughness=0.45, emission=None, emission_strength=0.0):
-    m = bpy.data.materials.new(name)
-    m.diffuse_color = (*color, 1)
-    m.use_nodes = True
-    bs = m.node_tree.nodes.get("Principled BSDF")
-    bs.inputs["Base Color"].default_value = (*color, 1)
-    bs.inputs["Metallic"].default_value = metallic
-    bs.inputs["Roughness"].default_value = roughness
-    if emission:
-        if "Emission Color" in bs.inputs:
-            bs.inputs["Emission Color"].default_value = (*emission, 1)
-        else:
-            bs.inputs["Emission"].default_value = (*emission, 1)
-        bs.inputs["Emission Strength"].default_value = emission_strength
-    return m
+# Environment
+bpy.ops.mesh.primitive_plane_add(size=20, location=(0, 0, 0))
+tanah = bpy.context.object
+tanah.name = "Jalan Kota"
 
-def apply_mat(obj, mat):
-    obj.data.materials.append(mat)
-    return obj
+m1 = bpy.data.materials.new("Aspal")
+m1.diffuse_color = (0.04, 0.05, 0.09, 1)
+tanah.data.materials.append(m1)
 
-def bevel_cube(name, location, dimensions, mat, bevel=0.08):
-    bpy.ops.mesh.primitive_cube_add(size=1, location=location)
-    obj = bpy.context.object
-    obj.name = name
-    obj.dimensions = dimensions
-    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    if bevel:
-        mod = obj.modifiers.new("Rounded edges", "BEVEL")
-        mod.width = bevel
+# Hero character
+bpy.ops.mesh.primitive_uv_sphere_add(radius=1, location=(0, 0, 1))
+hero = bpy.context.object
+hero.name = "Robot Biru"
+hero.scale = (0.5, 0.4, 0.8)
+
+m2 = bpy.data.materials.new("Biru")
+m2.diffuse_color = (0.02, 0.15, 1, 1)
+hero.data.materials.append(m2)
+
+# Chaser character
+bpy.ops.mesh.primitive_uv_sphere_add(radius=1, location=(0, 5, 1))
+enemy = bpy.context.object
+enemy.name = "Robot Merah"
+enemy.scale = (0.5, 0.4, 0.8)
+
+m3 = bpy.data.materials.new("Merah")
+m3.diffuse_color = (1, 0.02, 0.03, 1)
+enemy.data.materials.append(m3)
+
+# Obstacle
+bpy.ops.mesh.primitive_cube_add(size=1, location=(0, -5, 0.5))
+obstacle = bpy.context.object
+obstacle.scale = (2, 1, 1)
+
+# Hero running animation
+for frame, y in [(1, 0), (120, -4), (240, -8),
+                 (360, -12), (480, -16),
+                 (600, -20), (720, -24)]:
+    hero.location = (0, y, 1)
+    hero.keyframe_insert("location", frame=frame)
+
+# Hero jumping
+for frame, z in [(120, 1), (150, 3), (180, 1)]:
+    hero.location.z = z
+    hero.keyframe_insert("location", frame=frame)
+
+# Enemy chase animation
+for frame, y in [(1, 5), (120, 1), (240, -3),
+                 (360, -7), (480, -11),
+                 (600, -15), (720, -19)]:
+    enemy.location = (0, y, 1)
+    enemy.keyframe_insert("location", frame=frame)
+
+# Enemy crash
+for frame, rotation in [(600, 0), (650, 1.5), (680, 2.5), (720, 2.5)]:
+    enemy.rotation_euler.y = rotation
+    enemy.keyframe_insert("rotation_euler", frame=frame)
+
+# Camera
+bpy.ops.object.camera_add(location=(0, -12, 5))
+camera = bpy.context.object
+camera.rotation_euler = (math.radians(75), 0, 0)
+scene.camera = camera
+
+# Camera movement
+for frame, y in [(1, -12), (180, -16),
+                 (360, -20), (540, -24),
+                 (720, -28)]:
+    camera.location.y = y
+    camera.keyframe_insert("location", frame=frame)
+
+# Lighting
+bpy.ops.object.light_add(type='AREA', location=(0, -3, 8))
+light = bpy.context.object
+light.data.energy = 1500
+light.data.shape = 'DISK'
+light.data.size = 8
+
+# Rendering
+scene.render.image_settings.file_format = 'FFMPEG'
+scene.render.ffmpeg.format = 'MPEG4'
+scene.render.ffmpeg.codec = 'H264'
+scene.render.filepath = os.path.join(os.path.expanduser("~"), "action_30_seconds.mp4")
+
+scene.frame_set(1)
+bpy.ops.render.render(animation=True)
         mod.segments = 2
         obj.modifiers.new("Weighted normals", "WEIGHTED_NORMAL")
     return apply_mat(obj, mat)
