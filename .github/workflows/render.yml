@@ -1,0 +1,40 @@
+name: Render
+on:
+  push:
+    paths: ['anim/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deteksi mesin
+        id: det
+        run: |
+          f=$(ls anim/scene.* 2>/dev/null | head -n1)
+          if [ -z "$f" ]; then
+            echo "Tidak ada file anim/scene.*"; exit 1
+          fi
+          e=$(head -n1 "$f" | grep -oiE 'engine: *[a-z]+' | sed 's/.*: *//' | tr 'A-Z' 'a-z')
+          case "$e" in
+            remotion|blender) ;;
+            *) echo "Baris pertama harus berisi 'engine: remotion' atau 'engine: blender'"; exit 1 ;;
+          esac
+          echo "file=$f" >> "$GITHUB_OUTPUT"
+          echo "engine=$e" >> "$GITHUB_OUTPUT"
+
+      - name: Render
+        run: bash engines/${{ steps.det.outputs.engine }}.sh "${{ steps.det.outputs.file }}"
+
+      - name: Publikasikan MP4
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "video-${{ github.run_number }}" out/video.mp4 \
+            --title "Video ${{ github.run_number }}" \
+            --notes "Mesin: ${{ steps.det.outputs.engine }}"
