@@ -3,7 +3,7 @@ set -e
 f="$1"
 
 sudo apt-get update
-sudo apt-get install -y blender ffmpeg
+sudo apt-get install -y blender ffmpeg libegl1 libgl1 libxrender1 libxi6 libxkbcommon0
 
 mkdir -p out frames
 export FRAMES_DIR="$PWD/frames"
