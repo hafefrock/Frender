@@ -15,7 +15,7 @@ class ArticulatedFrocksTests(unittest.TestCase):
 
     def test_neutral_render_has_visible_character(self):
         image = self.rig.render()
-        self.assertEqual(image.size, (1536, 2730))
+        self.assertEqual(image.size, self.rig.canvas)
         self.assertEqual(image.mode, "RGBA")
         self.assertIsNotNone(image.getbbox())
 
