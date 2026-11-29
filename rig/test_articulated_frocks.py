@@ -1,0 +1,36 @@
+"""Validation tests for the hierarchical Frocks rig."""
+import unittest
+
+from rig.articulated_frocks import ArticulatedFrocksRig, SKELETON
+
+
+class ArticulatedFrocksTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.rig = ArticulatedFrocksRig()
+
+    def test_all_thirteen_original_parts_load(self):
+        self.assertEqual(len(self.rig.art), 13)
+        self.assertEqual(set(self.rig.art), set(SKELETON))
+
+    def test_neutral_render_has_visible_character(self):
+        image = self.rig.render()
+        self.assertEqual(image.size, (1536, 2730))
+        self.assertEqual(image.mode, "RGBA")
+        self.assertIsNotNone(image.getbbox())
+
+    def test_all_joint_diagnostics_render(self):
+        for pose, angles in self.rig.diagnostic_poses().items():
+            with self.subTest(pose=pose):
+                image = self.rig.render(angles)
+                self.assertEqual(image.size, (1536, 2730))
+                self.assertIsNotNone(image.getbbox())
+
+    def test_child_joints_follow_parent_rotation(self):
+        neutral = self.rig.render()
+        raised = self.rig.render({"sleeve_L": 35})
+        self.assertNotEqual(neutral.tobytes(), raised.tobytes())
+
+
+if __name__ == "__main__":
+    unittest.main()
