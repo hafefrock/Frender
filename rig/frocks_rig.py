@@ -83,8 +83,8 @@ def _rotate_crop(image: Image.Image, x: float, y: float,
     max_y = math.ceil(max(p[1] for p in rotated))
     # Inverse affine map: output pixel -> source pixel.
     coeffs = (
-        c, -s, px - c*min_x + s*min_y - x,
-        s,  c, py - s*min_x - c*min_y - y,
+        c, -s, px*(1-c) + s*py + c*min_x - s*min_y - x,
+        s,  c, py*(1-c) - s*px + s*min_x + c*min_y - y,
     )
     out = image.transform(
         (max_x-min_x, max_y-min_y),
