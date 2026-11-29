@@ -1,6 +1,6 @@
 """Render a 15-second motion preview of the merged Frocks rig.
 
-Includes the straightened lower legs, corrected foot rest angles, and lowered head.
+Includes the straightened lower legs, outward-shifted shoes, corrected foot rest angles, and lowered head.
 This post-merge render checks connected joints and natural motion.
 """
 import math
