@@ -15,7 +15,7 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(__file__))
 DEFAULT_ASSET_DIR = os.path.join(ROOT, "assets")
-DEFAULT_CANVAS = (1536, 2730)
+DEFAULT_CANVAS = (1920, 2730)
 
 
 @dataclass(frozen=True)
@@ -35,7 +35,7 @@ class JointPart:
 # Base positions are taken from the existing Frender scene composition.
 # Child pivots are moved into the parent joint to remove the visible gaps.
 SKELETON: dict[str, JointPart] = {
-    "torso": JointPart("torso.png", None, None, (262, 48), (505, 534), 50),
+    "torso": JointPart("torso.png", None, None, (262, 48), (697, 534), 50),
     "head": JointPart("head.png", "torso", (262, 4), (143, 340), None, 90, 1.015),
     "sleeve_L": JointPart("sleeve_L.png", "torso", (16, 142), (145, 28), None, 70, 1.04),
     "sleeve_R": JointPart("sleeve_R.png", "torso", (509, 142), (37, 28), None, 71, 1.04),
