@@ -35,6 +35,10 @@ class ArticulatedFrocksTests(unittest.TestCase):
         self.assertEqual(SKELETON["shoe_L"].rest_angle, 6.0)
         self.assertEqual(SKELETON["shoe_R"].rest_angle, -6.0)
 
+    def test_shoes_are_shifted_outward_from_center(self):
+        self.assertEqual(SKELETON["shoe_L"].pivot, (105, 24))
+        self.assertEqual(SKELETON["shoe_R"].pivot, (85, 24))
+
     def test_child_joints_follow_parent_rotation(self):
         neutral = self.rig.render()
         raised = self.rig.render({"sleeve_L": 35})
