@@ -159,14 +159,13 @@ class ArticulatedFrocksRig:
     def diagnostic_poses() -> dict[str, dict[str, float]]:
         return {
             "neutral": {},
-            "arms_raise": {"sleeve_L": 24, "sleeve_R": -24},
+            "arms_raise": {"sleeve_L": -55, "sleeve_R": 55},
             "elbows_bend": {"sleeve_L": 12, "forearm_hand_L": -55,
                             "sleeve_R": -12, "forearm_hand_R": 55},
             "head_turn": {"head": 9},
-            "knees_bend": {"thigh_L": -8, "thigh_R": 8,
-                           "shin_L": -28, "shin_R": 28},
+            "knees_bend": {"shin_L": -45, "shin_R": 45},
             "combined": {"head": -5, "sleeve_L": 18, "forearm_hand_L": -38,
                          "sleeve_R": -18, "forearm_hand_R": 38,
-                         "thigh_L": -8, "thigh_R": 8,
-                         "shin_L": -20, "shin_R": 20},
+                         "thigh_L": -4, "thigh_R": 4,
+                         "shin_L": -32, "shin_R": 32},
         }
