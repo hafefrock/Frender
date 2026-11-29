@@ -176,3 +176,5 @@ def frame(i):
     d.rounded_rectangle((24,30,696,42),radius=6,fill=(255,255,255,80))
     d.rounded_rectangle((24,30,24+int(672*t/60),42),radius=6,fill=(255,221,68,255))
     return im.convert("RGB")
+
+# Audio integration: render workflow fetches the approved ElevenLabs narration and muxes it into the final MP4.
