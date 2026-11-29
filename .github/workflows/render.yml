@@ -16,6 +16,14 @@ jobs:
       - name: Render
         run: bash engines/run.sh
 
+      - name: Ambil narasi ElevenLabs
+        run: curl -fL --retry 3 "https://elevenlabsusercontent.com/database/workspace/5f4b90f80d384408aa77fb9ddfc9f255/content_generation/gAmMfvYNR9kpxqM6UCYT/nJMcHtlDEr79Y1Wjbutp/content.mp3?Expires=1795942800&KeyName=assets-cdn-key-1&Signature=z6lo8XUn755BFdUpevLMfQEmcYg=" -o out/narration.mp3
+
+      - name: Gabungkan narasi dengan video 60 detik
+        run: |
+          ffmpeg -y -i out/video.mp4 -i out/narration.mp3 -filter_complex "[1:a]apad=pad_dur=13.1[a]" -map 0:v:0 -map "[a]" -t 60 -c:v copy -c:a aac -b:a 192k out/video-with-audio.mp4
+          mv out/video-with-audio.mp4 out/video.mp4
+
       - name: Simpan MP4 ke Artifacts
         uses: actions/upload-artifact@v4
         with:
