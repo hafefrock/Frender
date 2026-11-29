@@ -6,15 +6,49 @@ import os, math
 
 W, H, FPS, FRAMES = 720, 1280, 24, 1440
 ASSET_DIR = os.path.join(os.getcwd(), "assets")
-PARTS = [
-    ("head", (625, 118)), ("torso", (505, 534)),
-    ("sleeve_L", (281, 642)), ("sleeve_R", (1073, 642)),
-    ("forearm_hand_L", (272, 1090)), ("forearm_hand_R", (1121, 1090)),
-    ("pelvis", (550, 1286)), ("thigh_L", (527, 1609)),
-    ("thigh_R", (792, 1609)), ("shin_L", (513, 2039)),
-    ("shin_R", (854, 2039)), ("shoe_L", (446, 2447)),
-    ("shoe_R", (894, 2446)),
-]
+SPRITE_PATH = os.path.join(ASSET_DIR, "frocks-sprites.svg")
+SPRITE_FRAMES = []
+POSES = {
+    "idle": 0, "talk": 1, "surprise": 2, "point": 3,
+    "explain": 4, "think": 5, "look-up": 6, "look-down": 7,
+    "walk-a": 8, "walk-b": 9, "thumb": 10, "worried": 11,
+    "laugh": 12, "hands-up": 13, "present": 14, "confident": 15,
+}
+def load_frocks():
+    # Rasterisasi SVG sprite sheet sekali; ambil 16 sel 4x4.
+    try:
+        import cairosvg
+    except ImportError as exc:
+        raise RuntimeError("cairosvg diperlukan untuk membaca sprite sheet Frocks") from exc
+    png = cairosvg.svg2png(url=SPRITE_PATH, output_width=800, output_height=800)
+    import io
+    sheet = Image.open(io.BytesIO(png)).convert("RGBA")
+    frames = []
+    for row in range(4):
+        for col in range(4):
+            cell = sheet.crop((col*200+8, row*200+8, col*200+192, row*200+192))
+            # Hapus latar putih kartu agar karakter bisa diletakkan di atas scene.
+            px = cell.load()
+            for yy in range(cell.height):
+                for xx in range(cell.width):
+                    rr,gg,bb,aa = px[xx,yy]
+                    if rr > 242 and gg > 242 and bb > 242:
+                        px[xx,yy] = (rr,gg,bb,0)
+            frames.append(cell)
+    return frames
+FROCKS_FRAMES = load_frocks()
+def current_pose(t, gesture=0):
+    # Pergantian pose nyata dari sprite sheet, bukan rotasi satu gambar.
+    if gesture == 1: return POSES["talk"] if int(t*5)%2 else POSES["explain"]
+    if gesture == 2: return POSES["think"] if int(t*2)%3 else POSES["look-up"]
+    if gesture == 3: return POSES["point"] if int(t*3)%2 else POSES["present"]
+    if 8 <= t < 16: return POSES["idle"]
+    if 16 <= t < 23: return POSES["surprise"] if t < 18 else POSES["worried"]
+    if 23 <= t < 31: return POSES["think"]
+    if 31 <= t < 42: return POSES["explain"]
+    if 42 <= t < 51: return POSES["hands-up"]
+    if 51 <= t < 56: return POSES["look-down"]
+    return POSES["confident"]
 def font(size, bold=True):
     p = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
     return ImageFont.truetype(p, size) if os.path.exists(p) else ImageFont.load_default()
@@ -64,12 +98,17 @@ def draw_water(d,level,phase=0):
         for x in range(-20,W+30,20): pts.append((x,y+int(8*math.sin(x*.025+phase+k))))
         d.line(pts,fill=(77,198,226),width=3)
 def draw_frocks(im,t,scale=1.0,side="left",gesture=0):
-    char=FROCKS
-    h=int(560*scale); char=char.resize((int(FROCKS.width*h/FROCKS.height),h),Image.Resampling.LANCZOS)
-    bob=int(5*math.sin(t*3))
-    if gesture in (1,2,3): char=char.rotate(1.4*math.sin(t*4),resample=Image.Resampling.BICUBIC,expand=True)
-    x=32 if side=="left" else W-char.width-32
-    y=H-char.height-28+bob
+    idx = current_pose(t, gesture)
+    char = FROCKS_FRAMES[idx].copy()
+    h = int(590*scale)
+    char = char.resize((int(char.width*h/char.height),h),Image.Resampling.LANCZOS)
+    # Animasi hidup ringan: bob dan squash bergantian sambil frame pose berubah.
+    phase = int(t*8) % 4
+    if gesture == 1 and phase in (1,2):
+        char = char.resize((int(char.width*1.015), int(char.height*.99)), Image.Resampling.BICUBIC)
+    bob = int(4*math.sin(t*5))
+    x = 24 if side == "left" else W-char.width-24
+    y = H-char.height-28+bob
     im.alpha_composite(char,(x,y))
 def scene_background(t,base=(24,100,158)):
     im=Image.new("RGBA",(W,H),(0,0,0,255)); d=ImageDraw.Draw(im,"RGBA")
