@@ -23,7 +23,7 @@ class ArticulatedFrocksTests(unittest.TestCase):
         for pose, angles in self.rig.diagnostic_poses().items():
             with self.subTest(pose=pose):
                 image = self.rig.render(angles)
-                self.assertEqual(image.size, (1536, 2730))
+                self.assertEqual(image.size, self.rig.canvas)
                 self.assertIsNotNone(image.getbbox())
 
     def test_child_joints_follow_parent_rotation(self):
