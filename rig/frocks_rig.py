@@ -110,13 +110,16 @@ class FrocksRig:
             if not os.path.isfile(path):
                 raise FileNotFoundError(f"Asset Frocks tidak ditemukan: {path}")
             image = Image.open(path).convert("RGBA")
-            px, py = image.width*pivot_ratio[0], image.height*pivot_ratio[1]
-            image, (px, py) = _scaled_about_pivot(image, (px, py), JOINT_SCALE.get(name, 1.0))
-            # Keep the pivot fixed while scaling the art around it.
-            sx = x + PARTS[name][1][0] * 0  # explicit no-op; placement stays source-sheet based
-            self.parts[name] = Part(name, image, x-(px-image.width*pivot_ratio[0]),
-                                    y-(py-image.height*pivot_ratio[1]), x+px-(x-(px-image.width*pivot_ratio[0])),
-                                    y+py-(y-(py-image.height*pivot_ratio[1])), layer)
+            base_px, base_py = image.width*pivot_ratio[0], image.height*pivot_ratio[1]
+            image, (scaled_px, scaled_py) = _scaled_about_pivot(
+                image, (base_px, base_py), JOINT_SCALE.get(name, 1.0)
+            )
+            # Preserve the world-space pivot while extending the cutout beneath its neighbor.
+            world_px, world_py = x+base_px, y+base_py
+            part_x, part_y = world_px-scaled_px, world_py-scaled_py
+            self.parts[name] = Part(
+                name, image, part_x, part_y, world_px, world_py, layer
+            )
 
     def render(self, angles: Mapping[str, float] | None = None,
                breathing: float = 0.0) -> Image.Image:
