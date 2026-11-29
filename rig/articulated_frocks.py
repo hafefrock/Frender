@@ -51,8 +51,9 @@ SKELETON: dict[str, JointPart] = {
     # lands left-of-center while the right knee lands right-of-center.
     "shin_L": JointPart("shin_L.png", "thigh_L", (84, 382), (84, 14), None, 10, 1.045),
     "shin_R": JointPart("shin_R.png", "thigh_R", (131, 382), (84, 14), None, 11, 1.045),
-    "shoe_L": JointPart("shoe_L.png", "shin_L", (84, 372), (95, 24), None, 5, 1.035, 6.0),
-    "shoe_R": JointPart("shoe_R.png", "shin_R", (84, 372), (95, 24), None, 6, 1.035, -6.0),
+    # Shift the shoe artwork outward around the ankle: left shoe left, right shoe right.
+    "shoe_L": JointPart("shoe_L.png", "shin_L", (84, 372), (105, 24), None, 5, 1.035, 6.0),
+    "shoe_R": JointPart("shoe_R.png", "shin_R", (84, 372), (85, 24), None, 6, 1.035, -6.0),
 }
 
 
