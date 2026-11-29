@@ -1,0 +1,35 @@
+name: Render Frocks 15s Rig Preview
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'rig/preview_15s.py'
+      - '.github/workflows/rig-preview-15s.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m pip install --upgrade pip pillow
+      - name: Render 15-second rig preview
+        run: python rig/preview_15s.py
+      - name: Upload MP4
+        uses: actions/upload-artifact@v4
+        with:
+          name: frocks-rig-preview-15s
+          path: frocks-rig-preview-15s.mp4
+          retention-days: 14
