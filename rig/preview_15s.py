@@ -1,4 +1,7 @@
-"""Render a 15-second motion preview of the merged Frocks rig."""
+"""Render a 15-second motion preview of the merged Frocks rig.
+
+The lower-leg alignment update is included in this post-fix render.
+"""
 import math
 import os
 import subprocess
