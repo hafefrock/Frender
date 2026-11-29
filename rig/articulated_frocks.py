@@ -78,8 +78,8 @@ def _transform_image(image: Image.Image, world_pivot: tuple[float, float],
     # Inverse mapping from output coordinates to source image coordinates.
     # Source = R(+angle) * (output - world_pivot) + local_pivot.
     coeffs = (
-        c, -s, lx - c*(min_x-px) + s*(min_y-py),
-        s,  c, ly - s*(min_x-px) - c*(min_y-py),
+        c, -s, lx + c*(min_x-px) - s*(min_y-py),
+        s,  c, ly + s*(min_x-px) + c*(min_y-py),
     )
     rotated = image.transform(
         (max_x-min_x, max_y-min_y), Image.Transform.AFFINE, coeffs,
@@ -119,7 +119,9 @@ class ArticulatedFrocksRig:
         world_pivots: dict[str, tuple[float, float]] = {}
         world_angles: dict[str, float] = {}
 
-        for name, spec in sorted(SKELETON.items(), key=lambda item: item[1].layer):
+        # Resolve the skeleton in parent-first order. This is intentionally
+        # separate from draw order: a child may be drawn behind its parent.
+        for name, spec in SKELETON.items():
             local_angle = float(angles.get(name, 0.0))
             if spec.parent is None:
                 assert spec.root_position is not None
@@ -130,23 +132,25 @@ class ArticulatedFrocksRig:
             else:
                 parent_pivot = world_pivots[spec.parent]
                 parent_angle = world_angles[spec.parent]
-                anchor = self.pivots[spec.parent]
-                parent_scale = SKELETON[spec.parent].scale
                 parent_anchor = spec.parent_anchor
                 assert parent_anchor is not None
-                # Parent-local anchor is expressed in the parent's scaled artwork.
+                parent_scale = SKELETON[spec.parent].scale
                 scaled_anchor = (parent_anchor[0]*parent_scale, parent_anchor[1]*parent_scale)
+                parent_local_pivot = self.pivots[spec.parent]
                 anchor_world = (
-                    parent_pivot[0] + scaled_anchor[0] - anchor[0],
-                    parent_pivot[1] + scaled_anchor[1] - anchor[1],
+                    parent_pivot[0] + scaled_anchor[0] - parent_local_pivot[0],
+                    parent_pivot[1] + scaled_anchor[1] - parent_local_pivot[1],
                 )
                 pivot = _rotate_point(anchor_world, parent_pivot, parent_angle)
                 world_angle = parent_angle + local_angle
 
             world_pivots[name] = pivot
             world_angles[name] = world_angle
+
+        # Draw in z-order after every joint transform has been resolved.
+        for name, spec in sorted(SKELETON.items(), key=lambda item: item[1].layer):
             transformed, pos = _transform_image(
-                self.art[name], pivot, self.pivots[name], world_angle
+                self.art[name], world_pivots[name], self.pivots[name], world_angles[name]
             )
             out.alpha_composite(transformed, pos)
         return out
