@@ -175,4 +175,4 @@ def frame(i):
     # Progress bar.
     d.rounded_rectangle((24,30,696,42),radius=6,fill=(255,255,255,80))
     d.rounded_rectangle((24,30,24+int(672*t/60),42),radius=6,fill=(255,221,68,255))
-    return im.convert("RGB)
+    return im.convert("RGB")
