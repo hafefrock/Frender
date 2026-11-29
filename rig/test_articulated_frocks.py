@@ -30,6 +30,11 @@ class ArticulatedFrocksTests(unittest.TestCase):
         self.assertEqual(SKELETON["shin_L"].parent_anchor, (84, 382))
         self.assertEqual(SKELETON["shin_R"].parent_anchor, (131, 382))
 
+    def test_head_sits_slightly_lower_and_shoe_soles_are_levelled(self):
+        self.assertEqual(SKELETON["head"].parent_anchor, (262, 16))
+        self.assertEqual(SKELETON["shoe_L"].rest_angle, 6.0)
+        self.assertEqual(SKELETON["shoe_R"].rest_angle, -6.0)
+
     def test_child_joints_follow_parent_rotation(self):
         neutral = self.rig.render()
         raised = self.rig.render({"sleeve_L": 35})

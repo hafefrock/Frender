@@ -30,13 +30,15 @@ class JointPart:
     root_position: tuple[float, float] | None
     layer: int
     scale: float = 1.0
+    # Small rest-angle correction for artwork whose drawn baseline is tilted.
+    rest_angle: float = 0.0
 
 
 # Base positions are taken from the existing Frender scene composition.
 # Child pivots are moved into the parent joint to remove the visible gaps.
 SKELETON: dict[str, JointPart] = {
     "torso": JointPart("torso.png", None, None, (262, 48), (697, 534), 50),
-    "head": JointPart("head.png", "torso", (262, 4), (143, 340), None, 90, 1.015),
+    "head": JointPart("head.png", "torso", (262, 16), (143, 340), None, 90, 1.015),
     "sleeve_L": JointPart("sleeve_L.png", "torso", (16, 142), (145, 28), None, 70, 1.04),
     "sleeve_R": JointPart("sleeve_R.png", "torso", (509, 142), (37, 28), None, 71, 1.04),
     "forearm_hand_L": JointPart("forearm_hand_L.png", "sleeve_L", (78, 385), (72, 12), None, 80, 1.04),
@@ -49,8 +51,8 @@ SKELETON: dict[str, JointPart] = {
     # lands left-of-center while the right knee lands right-of-center.
     "shin_L": JointPart("shin_L.png", "thigh_L", (84, 382), (84, 14), None, 10, 1.045),
     "shin_R": JointPart("shin_R.png", "thigh_R", (131, 382), (84, 14), None, 11, 1.045),
-    "shoe_L": JointPart("shoe_L.png", "shin_L", (84, 372), (95, 24), None, 5, 1.035),
-    "shoe_R": JointPart("shoe_R.png", "shin_R", (84, 372), (95, 24), None, 6, 1.035),
+    "shoe_L": JointPart("shoe_L.png", "shin_L", (84, 372), (95, 24), None, 5, 1.035, 6.0),
+    "shoe_R": JointPart("shoe_R.png", "shin_R", (84, 372), (95, 24), None, 6, 1.035, -6.0),
 }
 
 
@@ -125,7 +127,7 @@ class ArticulatedFrocksRig:
         # Resolve the skeleton in parent-first order. This is intentionally
         # separate from draw order: a child may be drawn behind its parent.
         for name, spec in SKELETON.items():
-            local_angle = float(angles.get(name, 0.0))
+            local_angle = spec.rest_angle + float(angles.get(name, 0.0))
             if spec.parent is None:
                 assert spec.root_position is not None
                 root_x, root_y = spec.root_position
