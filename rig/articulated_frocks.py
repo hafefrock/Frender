@@ -100,6 +100,7 @@ class ArticulatedFrocksRig:
         self.asset_dir = asset_dir
         self.canvas = canvas
         self.art: dict[str, Image.Image] = {}
+        self.pivots: dict[str, tuple[float, float]] = {}
         for name, spec in SKELETON.items():
             path = os.path.join(asset_dir, spec.asset)
             if not os.path.isfile(path):
@@ -109,6 +110,7 @@ class ArticulatedFrocksRig:
                 im = im.resize((round(im.width*spec.scale), round(im.height*spec.scale)),
                                Image.Resampling.LANCZOS)
             self.art[name] = im
+            self.pivots[name] = (spec.pivot[0]*spec.scale, spec.pivot[1]*spec.scale)
 
     def render(self, angles: Mapping[str, float] | None = None,
                breathing: float = 0.0) -> Image.Image:
@@ -122,18 +124,21 @@ class ArticulatedFrocksRig:
             if spec.parent is None:
                 assert spec.root_position is not None
                 root_x, root_y = spec.root_position
-                pivot = (root_x + spec.pivot[0], root_y + spec.pivot[1] + breathing)
+                own_pivot = self.pivots[name]
+                pivot = (root_x + own_pivot[0], root_y + own_pivot[1] + breathing)
                 world_angle = local_angle
             else:
                 parent_pivot = world_pivots[spec.parent]
                 parent_angle = world_angles[spec.parent]
-                anchor = SKELETON[spec.parent].pivot
+                anchor = self.pivots[spec.parent]
+                parent_scale = SKELETON[spec.parent].scale
                 parent_anchor = spec.parent_anchor
                 assert parent_anchor is not None
-                # Parent-local anchor is expressed in the parent's original artwork.
+                # Parent-local anchor is expressed in the parent's scaled artwork.
+                scaled_anchor = (parent_anchor[0]*parent_scale, parent_anchor[1]*parent_scale)
                 anchor_world = (
-                    parent_pivot[0] + parent_anchor[0] - anchor[0],
-                    parent_pivot[1] + parent_anchor[1] - anchor[1],
+                    parent_pivot[0] + scaled_anchor[0] - anchor[0],
+                    parent_pivot[1] + scaled_anchor[1] - anchor[1],
                 )
                 pivot = _rotate_point(anchor_world, parent_pivot, parent_angle)
                 world_angle = parent_angle + local_angle
@@ -141,7 +146,7 @@ class ArticulatedFrocksRig:
             world_pivots[name] = pivot
             world_angles[name] = world_angle
             transformed, pos = _transform_image(
-                self.art[name], pivot, spec.pivot, world_angle
+                self.art[name], pivot, self.pivots[name], world_angle
             )
             out.alpha_composite(transformed, pos)
         return out
