@@ -1,0 +1,1 @@
+"""Frocks character rig package."""
