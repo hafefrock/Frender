@@ -1,0 +1,37 @@
+name: Render Frocks POV 30s
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'rig/pov_bright_30s.py'
+      - '.github/workflows/frocks-pov-30s.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      PYTHONPATH: .
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m pip install --upgrade pip pillow
+      - name: Render 30-second POV story
+        run: python rig/pov_bright_30s.py
+      - name: Upload MP4
+        uses: actions/upload-artifact@v4
+        with:
+          name: frocks-pov-bright-30s
+          path: frocks-pov-bright-30s.mp4
+          retention-days: 14
