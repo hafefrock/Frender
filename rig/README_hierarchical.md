@@ -32,7 +32,7 @@ Hasil ada di `rig/previews/`.
 
 ## Kalibrasi
 
-Posisi awal bersumber dari komposisi 1536×2730 yang sudah dipakai di `anim/scene.py`. Pivot dan titik attachment adalah kalibrasi awal berbasis bentuk PNG. Periksa pose diagnostik sebelum mengubah angka di `SKELETON`. Jika celah masih tampak pada pose ekstrem, sesuaikan `parent_anchor` atau `pivot` pada bagian terkait; jangan menambal dengan mengubah JSON rig lama.
+Posisi awal bersumber dari komposisi 1536×2730 yang sudah dipakai di `anim/scene.py`, lalu diberi offset horizontal pada kanvas rig 1920×2730 agar pose lengan terbuka tidak terpotong. Pivot dan titik attachment adalah kalibrasi awal berbasis bentuk PNG. Periksa pose diagnostik sebelum mengubah angka di `SKELETON`. Jika celah masih tampak pada pose ekstrem, sesuaikan `parent_anchor` atau `pivot` pada bagian terkait; jangan menambal dengan mengubah JSON rig lama.
 
 ## Cakupan saat ini
 
