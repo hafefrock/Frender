@@ -26,6 +26,10 @@ class ArticulatedFrocksTests(unittest.TestCase):
                 self.assertEqual(image.size, self.rig.canvas)
                 self.assertIsNotNone(image.getbbox())
 
+    def test_knee_anchors_match_asymmetric_thigh_artwork(self):
+        self.assertEqual(SKELETON["shin_L"].parent_anchor, (84, 382))
+        self.assertEqual(SKELETON["shin_R"].parent_anchor, (131, 382))
+
     def test_child_joints_follow_parent_rotation(self):
         neutral = self.rig.render()
         raised = self.rig.render({"sleeve_L": 35})
