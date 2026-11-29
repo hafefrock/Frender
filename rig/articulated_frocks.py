@@ -44,8 +44,11 @@ SKELETON: dict[str, JointPart] = {
     "pelvis": JointPart("pelvis.png", "torso", (262, 695), (218, 18), None, 60, 1.025),
     "thigh_L": JointPart("thigh_L.png", "pelvis", (112, 260), (108, 18), None, 20, 1.04),
     "thigh_R": JointPart("thigh_R.png", "pelvis", (326, 260), (108, 18), None, 21, 1.04),
-    "shin_L": JointPart("shin_L.png", "thigh_L", (108, 382), (84, 14), None, 10, 1.045),
-    "shin_R": JointPart("shin_R.png", "thigh_R", (108, 382), (84, 14), None, 11, 1.045),
+    # Knee anchors follow the actual lower edge of each separate thigh artwork.
+    # The two thigh cut-outs are not geometrically identical: the left knee
+    # lands left-of-center while the right knee lands right-of-center.
+    "shin_L": JointPart("shin_L.png", "thigh_L", (84, 382), (84, 14), None, 10, 1.045),
+    "shin_R": JointPart("shin_R.png", "thigh_R", (131, 382), (84, 14), None, 11, 1.045),
     "shoe_L": JointPart("shoe_L.png", "shin_L", (84, 372), (95, 24), None, 5, 1.035),
     "shoe_R": JointPart("shoe_R.png", "shin_R", (84, 372), (95, 24), None, 6, 1.035),
 }

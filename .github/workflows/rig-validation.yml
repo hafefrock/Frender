@@ -2,10 +2,11 @@ name: Validate Frocks Rig
 
 on:
   push:
-    branches: ['fix/frocks-rig-joints']
+    branches: ['fix/frocks-rig-joints', 'fix/straighten-lower-legs']
     paths:
       - 'rig/**'
       - 'assets/**'
+      - '.github/workflows/rig-validation.yml'
   workflow_dispatch:
 
 permissions:
