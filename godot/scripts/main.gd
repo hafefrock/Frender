@@ -157,7 +157,7 @@ func _build_city_environment() -> void:
 						asset_scale = 0.92
 					elif chosen.begins_with("detail-parasol"):
 						asset_scale = 0.85
-				_add_environment_asset(chosen, pos, yaw, asset_scale)
+					_add_environment_asset(chosen, pos, yaw, asset_scale)
 
 	# Garis marka tipis memperjelas persimpangan tanpa mengganggu grid kota.
 	for i in range(blocks_z + 1):
