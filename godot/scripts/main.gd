@@ -96,28 +96,28 @@ func _setup_world() -> void:
 	camera.look_at(camera_target, Vector3.UP)
 
 func _build_city_environment() -> void:
-	# Kota dibuat renggang: satu bangunan per blok, dengan plaza sebagai ruang napas.
-	var blocks := 5
-	var block_span := 15.0
-	var road_width := 8.5
+	# Kota metropolitan padat: blok lebih rapat dan beberapa bangunan per blok.
+	var blocks := 7
+	var block_span := 14.0
+	var road_width := 6.5
 	var step := block_span + road_width
 	var total_size := float(blocks) * block_span + float(blocks + 1) * road_width
 	var origin := -total_size * 0.5 + road_width
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 2026
+	rng.seed = 20261130
 
 	var ground := MeshInstance3D.new()
 	ground.name = "CityGround"
 	var ground_mesh := PlaneMesh.new()
-	ground_mesh.size = Vector2(total_size + 30.0, total_size + 30.0)
+	ground_mesh.size = Vector2(total_size + 42.0, total_size + 42.0)
 	ground.mesh = ground_mesh
 	ground.position = Vector3(0.0, -0.2, 0.0)
-	ground.material_override = _mat(Color(0.075, 0.095, 0.115), 0.98)
+	ground.material_override = _mat(Color(0.055, 0.073, 0.092), 0.98)
 	add_child(ground)
 
-	var road_mat := _mat(Color(0.035, 0.045, 0.058), 0.96)
-	var sidewalk_mat := _mat(Color(0.27, 0.30, 0.31), 0.9)
-	var curb_mat := _mat(Color(0.53, 0.53, 0.50), 0.86)
+	var road_mat := _mat(Color(0.028, 0.037, 0.049), 0.96)
+	var sidewalk_mat := _mat(Color(0.23, 0.26, 0.28), 0.9)
+	var curb_mat := _mat(Color(0.48, 0.49, 0.48), 0.86)
 
 	for i in range(blocks + 1):
 		var road_axis := origin - road_width * 0.5 + float(i) * step
@@ -134,45 +134,52 @@ func _build_city_environment() -> void:
 	for i in range(14):
 		low_detail.append("low-detail-building-" + String.chr(97 + i) + ".glb")
 
+	var slots := [
+		Vector2(-3.7, -3.0),
+		Vector2(3.5, -3.1),
+		Vector2(-0.1, 3.6)
+	]
+
 	for bx in range(blocks):
 		for bz in range(blocks):
 			var block_x := origin + float(bx) * step
 			var block_z := origin + float(bz) * step
 			var center := Vector3(block_x + block_span * 0.5, 0.015, block_z + block_span * 0.5)
-			_add_city_box("BlockSidewalk_%d_%d" % [bx, bz], Vector3(block_span + 0.8, 0.16, block_span + 0.8), center, sidewalk_mat)
-			_add_city_box("BlockCurb_%d_%d" % [bx, bz], Vector3(block_span + 1.0, 0.10, block_span + 1.0), Vector3(center.x, 0.10, center.z), curb_mat)
+			_add_city_box("BlockSidewalk_%d_%d" % [bx, bz], Vector3(block_span + 0.7, 0.16, block_span + 0.7), center, sidewalk_mat)
+			_add_city_box("BlockCurb_%d_%d" % [bx, bz], Vector3(block_span + 0.95, 0.10, block_span + 0.95), Vector3(center.x, 0.10, center.z), curb_mat)
 
-			# Sisakan empat blok sebagai taman/plaza, bukan dipenuhi bangunan.
-			var is_plaza := (bx == 0 and bz == 2) or (bx == 4 and bz == 2) or (bx == 2 and bz == 0) or (bx == 2 and bz == 4)
+			var distance_to_center := Vector2(float(bx) - 3.0, float(bz) - 3.0).length()
+			var is_plaza := (bx == 0 and bz == 3) or (bx == 6 and bz == 3) or (bx == 3 and bz == 0) or (bx == 3 and bz == 6)
 			if is_plaza:
 				_add_plaza(center.x, center.z)
 				continue
 
-			var distance_to_center := Vector2(float(bx) - 2.0, float(bz) - 2.0).length()
-			var chosen := ""
-			var asset_scale := 1.0
-			if distance_to_center <= 1.1 and ((bx + bz) % 2 == 0):
-				chosen = skyscrapers[rng.randi_range(0, skyscrapers.size() - 1)]
-				asset_scale = 1.18
-			elif bx == 0 or bz == 0 or bx == 4 or bz == 4:
-				chosen = low_detail[rng.randi_range(0, low_detail.size() - 1)]
-				asset_scale = 0.9
-			else:
-				chosen = commercial[rng.randi_range(0, commercial.size() - 1)]
-				asset_scale = 0.95
+			# Tiga massa bangunan per blok membuat skyline rapat tanpa menutup jalan.
+			for slot_index in range(slots.size()):
+				var slot: Vector2 = slots[slot_index]
+				var chosen := ""
+				var asset_scale := rng.randf_range(0.58, 0.68)
+				if distance_to_center <= 2.0 and slot_index == 0:
+					chosen = skyscrapers[rng.randi_range(0, skyscrapers.size() - 1)]
+					asset_scale = rng.randf_range(0.88, 1.02)
+				elif distance_to_center >= 3.2:
+					chosen = low_detail[rng.randi_range(0, low_detail.size() - 1)]
+					asset_scale = rng.randf_range(0.62, 0.74)
+				else:
+					chosen = commercial[rng.randi_range(0, commercial.size() - 1)]
+					asset_scale = rng.randf_range(0.62, 0.76)
 
-			# Jarak antarblok lebar; offset kecil memberi komposisi yang tidak kaku.
-			var offset_x := rng.randf_range(-1.0, 1.0)
-			var offset_z := rng.randf_range(-1.0, 1.0)
-			var building_position := Vector3(center.x + offset_x, 0.18, center.z + offset_z)
-			var yaw := float(rng.randi_range(0, 3)) * PI * 0.5
-			_add_environment_asset(chosen, building_position, yaw, asset_scale)
+				var offset_x := slot.x + rng.randf_range(-0.35, 0.35)
+				var offset_z := slot.y + rng.randf_range(-0.35, 0.35)
+				var building_position := Vector3(center.x + offset_x, 0.18, center.z + offset_z)
+				var yaw := float(rng.randi_range(0, 3)) * PI * 0.5
+				_add_environment_asset(chosen, building_position, yaw, asset_scale)
 
-	# Marka pendek hanya di tepi boulevard agar jalan tetap bersih secara visual.
+	# Marka jalan di seluruh boulevard agar skala kota terbaca dari udara.
 	for i in range(blocks + 1):
 		var z := origin - road_width * 0.5 + float(i) * step
-		for x in range(-50, 51, 8):
-			_add_city_box("RoadMark_%d_%d" % [i, x], Vector3(0.12, 0.012, 1.1), Vector3(float(x), -0.072, z), _mat(Color(0.82, 0.70, 0.48), 0.78))
+		for x in range(-70, 71, 7):
+			_add_city_box("RoadMark_%d_%d" % [i, x], Vector3(0.12, 0.012, 0.95), Vector3(float(x), -0.072, z), _mat(Color(0.82, 0.70, 0.48), 0.78))
 
 func _add_plaza(x: float, z: float) -> void:
 	var plaza_mat := _mat(Color(0.34, 0.36, 0.34), 0.9)
