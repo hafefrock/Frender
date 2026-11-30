@@ -55,6 +55,7 @@ jobs:
           ffmpeg -y -i artifacts/frocks-godot.avi -an \
             -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p \
             -movflags +faststart artifacts/frocks-godot-15s.mp4
+          rm -f artifacts/frocks-godot.avi
 
       - name: Validate MP4
         run: |
@@ -69,8 +70,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: frocks-godot-3d-15s
-          path: |
-            artifacts/frocks-godot-15s.mp4
-            artifacts/frocks-godot.avi
+          path: artifacts/frocks-godot-15s.mp4
           if-no-files-found: error
           retention-days: 14
