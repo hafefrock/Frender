@@ -3,8 +3,8 @@ extends Node3D
 const DURATION := 15.0
 var camera: Camera3D
 var elapsed := 0.0
-var camera_home := Vector3(0.0, 17.0, 20.0)
-var camera_target := Vector3(0.0, 0.5, -24.0)
+var camera_home := Vector3(0.0, 29.0, 34.0)
+var camera_target := Vector3(0.0, 0.5, -8.0)
 
 func _ready() -> void:
 	_setup_world()
@@ -57,7 +57,7 @@ func _setup_world() -> void:
 	camera = Camera3D.new()
 	camera.name = "CityCinematicCamera"
 	camera.position = camera_home
-	camera.fov = 58.0
+	camera.fov = 62.0
 	camera.near = 0.08
 	camera.far = 180.0
 	add_child(camera)
@@ -65,126 +65,122 @@ func _setup_world() -> void:
 	camera.look_at(camera_target, Vector3.UP)
 
 func _build_city_environment() -> void:
-	# One continuous ground plane keeps every building grounded, including the skyline.
+	# Layout mengikuti contoh: 5x5 blok, tiap blok memiliki grid 3x3.
+	var blocks_x := 5
+	var blocks_z := 5
+	var block_cells := 3
+	var cell_size := 2.4
+	var road_width := 3.2
+	var block_span := float(block_cells) * cell_size
+	var step := block_span + road_width
+	var total_w := float(blocks_x) * block_span + float(blocks_x + 1) * road_width
+	var total_d := float(blocks_z) * block_span + float(blocks_z + 1) * road_width
+	var origin_x := -total_w * 0.5 + road_width
+	var origin_z := -total_d * 0.5 + road_width
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2025
+
 	var ground := MeshInstance3D.new()
-	ground.name = "CityGround"
+	ground.name = "CityAsphaltBase"
 	var ground_mesh := PlaneMesh.new()
-	ground_mesh.size = Vector2(100.0, 145.0)
+	ground_mesh.size = Vector2(total_w + 12.0, total_d + 12.0)
 	ground.mesh = ground_mesh
-	ground.position = Vector3(0.0, -0.18, -48.0)
-	ground.material_override = _mat(Color(0.16, 0.19, 0.21), 0.96)
+	ground.position = Vector3(0.0, -0.19, 0.0)
+	ground.material_override = _mat(Color(0.12, 0.145, 0.16), 0.96)
 	add_child(ground)
 
-	var road := MeshInstance3D.new()
-	road.name = "Boulevard"
-	var road_mesh := PlaneMesh.new()
-	road_mesh.size = Vector2(9.0, 136.0)
-	road.mesh = road_mesh
-	road.position = Vector3(0.0, -0.135, -48.0)
-	road.material_override = _mat(Color(0.045, 0.055, 0.068), 0.94)
-	add_child(road)
+	var road_mat := _mat(Color(0.045, 0.055, 0.068), 0.94)
+	var sidewalk_mat := _mat(Color(0.40, 0.42, 0.42), 0.9)
+	var curb_mat := _mat(Color(0.66, 0.64, 0.59), 0.86)
+	# Jalan utama dan jalan silang membentuk grid yang konsisten.
+	for i in range(blocks_x + 1):
+		var road_x := origin_x - road_width * 0.5 + float(i) * step
+		_add_city_box("Road_X_%d" % i, Vector3(road_width, 0.035, total_d), Vector3(road_x, -0.095, 0.0), road_mat)
+	for i in range(blocks_z + 1):
+		var road_z := origin_z - road_width * 0.5 + float(i) * step
+		_add_city_box("Road_Z_%d" % i, Vector3(total_w, 0.035, road_width), Vector3(0.0, -0.094, road_z), road_mat)
 
-	for side in [-1.0, 1.0]:
-		var sidewalk := MeshInstance3D.new()
-		sidewalk.name = "WideSidewalk"
-		var sidewalk_mesh := BoxMesh.new()
-		sidewalk_mesh.size = Vector3(2.35, 0.22, 136.0)
-		sidewalk.mesh = sidewalk_mesh
-		sidewalk.position = Vector3(side * 5.68, -0.045, -48.0)
-		sidewalk.material_override = _mat(Color(0.36, 0.38, 0.39), 0.9)
-		add_child(sidewalk)
+	var commercial := []
+	for i in range(14):
+		commercial.append("building-" + String.chr(97 + i) + ".glb")
+	var skyscrapers := []
+	for i in range(5):
+		skyscrapers.append("building-skyscraper-" + String.chr(97 + i) + ".glb")
+	var low_detail := []
+	for i in range(14):
+		low_detail.append("low-detail-building-" + String.chr(97 + i) + ".glb")
+	var parasols := ["detail-parasol-a.glb", "detail-parasol-b.glb"]
 
-		var curb := MeshInstance3D.new()
-		curb.name = "StoneCurb"
-		var curb_mesh := BoxMesh.new()
-		curb_mesh.size = Vector3(0.18, 0.32, 136.0)
-		curb.mesh = curb_mesh
-		curb.position = Vector3(side * 4.55, 0.02, -48.0)
-		curb.material_override = _mat(Color(0.58, 0.59, 0.56), 0.86)
-		add_child(curb)
+	var center_bx := float(blocks_x - 1) * 0.5
+	var center_bz := float(blocks_z - 1) * 0.5
+	for bx in range(blocks_x):
+		for bz in range(blocks_z):
+			var block_start_x := origin_x + float(bx) * step
+			var block_start_z := origin_z + float(bz) * step
+			var block_center := Vector3(block_start_x + block_span * 0.5, 0.015, block_start_z + block_span * 0.5)
+			_add_city_box("BlockSidewalk_%d_%d" % [bx, bz], Vector3(block_span + 0.42, 0.18, block_span + 0.42), block_center, sidewalk_mat)
+			_add_city_box("BlockCurb_%d_%d" % [bx, bz], Vector3(block_span + 0.56, 0.12, block_span + 0.56), Vector3(block_center.x, 0.10, block_center.z), curb_mat)
 
-	# Dashed center line and subtle lane separators.
-	for z in range(-94, 18, 5):
-		var dash := MeshInstance3D.new()
-		dash.name = "CenterLaneMark"
-		var dash_mesh := BoxMesh.new()
-		dash_mesh.size = Vector3(0.14, 0.018, 2.1)
-		dash.mesh = dash_mesh
-		dash.position = Vector3(0.0, -0.055, float(z))
-		dash.material_override = _mat(Color(0.94, 0.82, 0.56), 0.72)
-		add_child(dash)
+			var is_outer := bx == 0 or bz == 0 or bx == blocks_x - 1 or bz == blocks_z - 1
+			var center_distance := Vector2(float(bx) - center_bx, float(bz) - center_bz).length()
+			var is_downtown := center_distance <= 1.15
+			for cx in range(block_cells):
+				for cz in range(block_cells):
+					var pos := Vector3(
+						block_start_x + (float(cx) + 0.5) * cell_size,
+						0.18,
+						block_start_z + (float(cz) + 0.5) * cell_size
+					)
+					var is_inner := cx == 1 and cz == 1
+					var chosen := ""
+					var yaw := 0.0
+					if is_inner and rng.randf() < 0.35:
+						chosen = parasols[rng.randi_range(0, parasols.size() - 1)]
+					elif is_outer:
+						chosen = low_detail[rng.randi_range(0, low_detail.size() - 1)]
+					elif is_downtown and rng.randf() < 0.72:
+						chosen = skyscrapers[rng.randi_range(0, skyscrapers.size() - 1)]
+					else:
+						chosen = commercial[rng.randi_range(0, commercial.size() - 1)]
+					if cz == 0:
+						yaw = PI
+					elif cz == block_cells - 1:
+						yaw = 0.0
+					elif cx == 0:
+						yaw = -PI * 0.5
+					elif cx == block_cells - 1:
+						yaw = PI * 0.5
+					var asset_scale := 1.0
+					if chosen.begins_with("building-skyscraper"):
+						asset_scale = 1.35
+					elif chosen.begins_with("low-detail"):
+						asset_scale = 0.92
+				elif chosen.begins_with("detail-parasol"):
+						asset_scale = 0.85
+				_add_environment_asset(chosen, pos, yaw, asset_scale)
 
-	# Fourteen hero buildings form a balanced street canyon.
-	var hero_buildings := [
-		["building-a.glb", Vector3(-7.7, 0.0, -7.0), 0.0],
-		["building-b.glb", Vector3(7.7, 0.0, -9.0), PI],
-		["building-c.glb", Vector3(-7.8, 0.0, -20.0), 0.0],
-		["building-d.glb", Vector3(7.8, 0.0, -22.0), PI],
-		["building-e.glb", Vector3(-7.9, 0.0, -33.0), 0.0],
-		["building-f.glb", Vector3(7.9, 0.0, -35.0), PI],
-		["building-g.glb", Vector3(-7.8, 0.0, -46.0), 0.0],
-		["building-h.glb", Vector3(7.8, 0.0, -48.0), PI],
-		["building-i.glb", Vector3(-7.8, 0.0, -59.0), 0.0],
-		["building-j.glb", Vector3(7.8, 0.0, -61.0), PI],
-		["building-k.glb", Vector3(-7.8, 0.0, -72.0), 0.0],
-		["building-l.glb", Vector3(7.8, 0.0, -74.0), PI],
-		["building-m.glb", Vector3(-7.8, 0.0, -85.0), 0.0],
-		["building-n.glb", Vector3(7.8, 0.0, -87.0), PI]
-	]
-	for item in hero_buildings:
-		_add_environment_asset(String(item[0]), item[1], float(item[2]), 3.0)
+	# Garis marka tipis memperjelas persimpangan tanpa mengganggu grid kota.
+	for i in range(blocks_z + 1):
+		var z := origin_z - road_width * 0.5 + float(i) * step
+		for x in range(-24, 25, 5):
+			_add_city_box("RoadMark_%d_%d" % [i, x], Vector3(0.11, 0.012, 0.85), Vector3(float(x), -0.072, z), _mat(Color(0.91, 0.78, 0.52), 0.72))
 
-	# Five tall towers create a layered skyline behind the main street.
-	var towers := [
-		["building-skyscraper-a.glb", Vector3(-17.0, 0.0, -48.0), 0.0],
-		["building-skyscraper-b.glb", Vector3(17.0, 0.0, -54.0), 0.0],
-		["building-skyscraper-c.glb", Vector3(-16.5, 0.0, -72.0), 0.0],
-		["building-skyscraper-d.glb", Vector3(16.5, 0.0, -78.0), 0.0],
-		["building-skyscraper-e.glb", Vector3(0.0, 0.0, -105.0), 0.0]
-	]
-	for item in towers:
-		_add_environment_asset(String(item[0]), item[1], float(item[2]), 2.7)
-
-	# Sixteen low-detail buildings fill both outer blocks and the distant horizon.
-	var background_blocks := [
-		["low-detail-building-a.glb", Vector3(-16.0, 0.0, -12.0), 0.0, 1.55],
-		["low-detail-building-b.glb", Vector3(16.0, 0.0, -15.0), 0.0, 1.55],
-		["low-detail-building-c.glb", Vector3(-16.5, 0.0, -27.0), 0.0, 1.55],
-		["low-detail-building-d.glb", Vector3(16.5, 0.0, -30.0), 0.0, 1.55],
-		["low-detail-building-e.glb", Vector3(-17.0, 0.0, -42.0), 0.0, 1.55],
-		["low-detail-building-f.glb", Vector3(17.0, 0.0, -45.0), 0.0, 1.55],
-		["low-detail-building-g.glb", Vector3(-17.5, 0.0, -57.0), 0.0, 1.55],
-		["low-detail-building-h.glb", Vector3(17.5, 0.0, -60.0), 0.0, 1.55],
-		["low-detail-building-i.glb", Vector3(-17.0, 0.0, -72.0), 0.0, 1.55],
-		["low-detail-building-j.glb", Vector3(17.0, 0.0, -75.0), 0.0, 1.55],
-		["low-detail-building-k.glb", Vector3(-16.5, 0.0, -87.0), 0.0, 1.55],
-		["low-detail-building-l.glb", Vector3(16.5, 0.0, -90.0), 0.0, 1.55],
-		["low-detail-building-m.glb", Vector3(-19.0, 0.0, -99.0), 0.0, 1.55],
-		["low-detail-building-n.glb", Vector3(19.0, 0.0, -102.0), 0.0, 1.55],
-		["low-detail-building-wide-a.glb", Vector3(-21.0, 0.0, -80.0), 0.0, 1.55],
-		["low-detail-building-wide-b.glb", Vector3(21.0, 0.0, -83.0), 0.0, 1.55]
-	]
-	for item in background_blocks:
-		_add_environment_asset(String(item[0]), item[1], float(item[2]), 2.1)
-
-	# Facade ornaments and parasols make the nearest blocks feel like a lived-in district.
-	_add_environment_asset("detail-awning-wide.glb", Vector3(-8.3, 2.0, -6.8), 0.0, 1.0)
-	_add_environment_asset("detail-awning.glb", Vector3(8.3, 2.0, -8.8), PI, 1.0)
-	_add_environment_asset("detail-overhang-wide.glb", Vector3(-8.5, 2.2, -19.8), 0.0, 1.0)
-	_add_environment_asset("detail-overhang.glb", Vector3(8.5, 2.2, -21.8), PI, 1.0)
-	_add_environment_asset("detail-parasol-a.glb", Vector3(-4.1, 0.0, -5.0), 0.0, 1.0)
-	_add_environment_asset("detail-parasol-b.glb", Vector3(4.1, 0.0, -7.5), 0.0, 1.0)
+func _add_city_box(node_name: String, box_size: Vector3, world_position: Vector3, material: Material) -> void:
+	var mesh_instance := MeshInstance3D.new()
+	mesh_instance.name = node_name
+	var box := BoxMesh.new()
+	box.size = box_size
+	mesh_instance.mesh = box
+	mesh_instance.position = world_position
+	mesh_instance.material_override = material
+	add_child(mesh_instance)
 
 func _build_street_details() -> void:
-	# Repeating street lamps give the boulevard scale and a clear visual rhythm.
-	for z in [-5.0, -20.0, -35.0, -50.0, -65.0, -80.0, -95.0]:
-		_add_street_lamp(-5.25, z)
-		_add_street_lamp(5.25, z)
+	# Lampu ditempatkan di sepanjang boulevard tengah dan beberapa ruas silang.
+	for z in [-20.0, -10.0, 0.0, 10.0, 20.0]:
+		_add_street_lamp(-1.9, z)
+		_add_street_lamp(1.9, z)
 
-	# Small planted islands add color without hiding the uploaded architecture.
-	for z in [-14.0, -38.0, -62.0, -86.0]:
-		_add_planter(-4.25, z)
-		_add_planter(4.25, z)
 
 func _add_street_lamp(x: float, z: float) -> void:
 	var lamp := Node3D.new()
@@ -341,6 +337,6 @@ func _process(delta: float) -> void:
 	var t := elapsed
 	var progress := t / DURATION
 	var eased_progress := progress * progress * (3.0 - 2.0 * progress)
-	var forward_travel := 19.0 * eased_progress
+	var forward_travel := 30.0 * eased_progress
 	camera.position = camera_home + Vector3(0.12 * sin(t * TAU / DURATION), 0.10 * sin(t * TAU / 7.0), -forward_travel)
 	camera.look_at(camera_target + Vector3(0.0, 0.0, -forward_travel), Vector3.UP)
