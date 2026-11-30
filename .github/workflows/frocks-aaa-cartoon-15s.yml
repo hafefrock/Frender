@@ -1,0 +1,40 @@
+name: Frocks AAA Cartoon 3D - 15s
+on:
+  push:
+    paths:
+      - 'rig/build_frocks_aaa.py'
+      - '.github/workflows/frocks-aaa-cartoon-15s.yml'
+  workflow_dispatch:
+jobs:
+  build-render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blender and FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender ffmpeg
+      - name: Build character and render
+        run: |
+          mkdir -p "$RUNNER_TEMP/frocks_aaa"
+          FROCKS_OUT="$RUNNER_TEMP/frocks_aaa" blender -b -t 4 --python rig/build_frocks_aaa.py
+      - name: Encode MP4
+        run: |
+          ffmpeg -y -framerate 24 -i "$RUNNER_TEMP/frocks_aaa/frames/frame_%04d.png" -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p -movflags +faststart "$RUNNER_TEMP/frocks_aaa/frocks_aaa_cartoon_15s.mp4"
+      - name: Validate outputs
+        run: |
+          test -s "$RUNNER_TEMP/frocks_aaa/frocks_aaa_cartoon.blend"
+          test -s "$RUNNER_TEMP/frocks_aaa/frocks_aaa_cartoon.glb"
+          test -s "$RUNNER_TEMP/frocks_aaa/frocks_aaa_preview.png"
+          test -s "$RUNNER_TEMP/frocks_aaa/frocks_aaa_cartoon_15s.mp4"
+          ffprobe -v error -show_entries format=duration -of default=nw=1 "$RUNNER_TEMP/frocks_aaa/frocks_aaa_cartoon_15s.mp4"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frocks-aaa-cartoon-3d-15s
+          path: |
+            ${{ runner.temp }}/frocks_aaa/frocks_aaa_cartoon.blend
+            ${{ runner.temp }}/frocks_aaa/frocks_aaa_cartoon.glb
+            ${{ runner.temp }}/frocks_aaa/frocks_aaa_preview.png
+            ${{ runner.temp }}/frocks_aaa/frocks_aaa_cartoon_15s.mp4
+          retention-days: 30
