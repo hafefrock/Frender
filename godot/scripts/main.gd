@@ -3,8 +3,8 @@ extends Node3D
 const DURATION := 15.0
 var camera: Camera3D
 var elapsed := 0.0
-var camera_home := Vector3(0.0, 8.5, 19.0)
-var camera_target := Vector3(0.0, 7.0, -43.0)
+var camera_home := Vector3(0.0, 7.0, 17.0)
+var camera_target := Vector3(0.0, -1.5, -43.0)
 
 func _ready() -> void:
 	_setup_world()
@@ -14,8 +14,17 @@ func _ready() -> void:
 func _setup_world() -> void:
 	var world := WorldEnvironment.new()
 	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.025, 0.045, 0.075)
+	env.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color(0.10, 0.20, 0.34)
+	sky_material.sky_horizon_color = Color(0.78, 0.66, 0.52)
+	sky_material.ground_bottom_color = Color(0.12, 0.16, 0.20)
+	sky_material.ground_horizon_color = Color(0.48, 0.43, 0.37)
+	sky_material.sun_angle_max = 18.0
+	sky_material.sun_curve = 0.18
+	sky.sky_material = sky_material
+	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.66, 0.73, 0.88)
 	env.ambient_light_energy = 0.82
@@ -48,7 +57,7 @@ func _setup_world() -> void:
 	camera = Camera3D.new()
 	camera.name = "CityCinematicCamera"
 	camera.position = camera_home
-	camera.fov = 52.0
+	camera.fov = 60.0
 	camera.near = 0.08
 	camera.far = 180.0
 	add_child(camera)
@@ -60,18 +69,18 @@ func _build_city_environment() -> void:
 	var ground := MeshInstance3D.new()
 	ground.name = "CityGround"
 	var ground_mesh := PlaneMesh.new()
-	ground_mesh.size = Vector2(100.0, 125.0)
+	ground_mesh.size = Vector2(100.0, 145.0)
 	ground.mesh = ground_mesh
-	ground.position = Vector3(0.0, -0.18, -43.0)
+	ground.position = Vector3(0.0, -0.18, -48.0)
 	ground.material_override = _mat(Color(0.16, 0.19, 0.21), 0.96)
 	add_child(ground)
 
 	var road := MeshInstance3D.new()
 	road.name = "Boulevard"
 	var road_mesh := PlaneMesh.new()
-	road_mesh.size = Vector2(10.0, 116.0)
+	road_mesh.size = Vector2(9.0, 136.0)
 	road.mesh = road_mesh
-	road.position = Vector3(0.0, -0.135, -39.0)
+	road.position = Vector3(0.0, -0.135, -48.0)
 	road.material_override = _mat(Color(0.045, 0.055, 0.068), 0.94)
 	add_child(road)
 
@@ -79,18 +88,18 @@ func _build_city_environment() -> void:
 		var sidewalk := MeshInstance3D.new()
 		sidewalk.name = "WideSidewalk"
 		var sidewalk_mesh := BoxMesh.new()
-		sidewalk_mesh.size = Vector3(2.8, 0.22, 116.0)
+		sidewalk_mesh.size = Vector3(2.35, 0.22, 136.0)
 		sidewalk.mesh = sidewalk_mesh
-		sidewalk.position = Vector3(side * 6.35, -0.045, -39.0)
+		sidewalk.position = Vector3(side * 5.68, -0.045, -48.0)
 		sidewalk.material_override = _mat(Color(0.36, 0.38, 0.39), 0.9)
 		add_child(sidewalk)
 
 		var curb := MeshInstance3D.new()
 		curb.name = "StoneCurb"
 		var curb_mesh := BoxMesh.new()
-		curb_mesh.size = Vector3(0.18, 0.32, 116.0)
+		curb_mesh.size = Vector3(0.18, 0.32, 136.0)
 		curb.mesh = curb_mesh
-		curb.position = Vector3(side * 4.95, 0.02, -39.0)
+		curb.position = Vector3(side * 4.55, 0.02, -48.0)
 		curb.material_override = _mat(Color(0.58, 0.59, 0.56), 0.86)
 		add_child(curb)
 
@@ -107,56 +116,56 @@ func _build_city_environment() -> void:
 
 	# Fourteen hero buildings form a balanced street canyon.
 	var hero_buildings := [
-		["building-a.glb", Vector3(-8.3, 0.0, -7.0), 0.0],
-		["building-b.glb", Vector3(8.3, 0.0, -9.0), PI],
-		["building-c.glb", Vector3(-8.5, 0.0, -20.0), 0.0],
-		["building-d.glb", Vector3(8.5, 0.0, -22.0), PI],
-		["building-e.glb", Vector3(-8.7, 0.0, -33.0), 0.0],
-		["building-f.glb", Vector3(8.7, 0.0, -35.0), PI],
-		["building-g.glb", Vector3(-8.5, 0.0, -46.0), 0.0],
-		["building-h.glb", Vector3(8.5, 0.0, -48.0), PI],
-		["building-i.glb", Vector3(-8.5, 0.0, -59.0), 0.0],
-		["building-j.glb", Vector3(8.5, 0.0, -61.0), PI],
-		["building-k.glb", Vector3(-8.5, 0.0, -72.0), 0.0],
-		["building-l.glb", Vector3(8.5, 0.0, -74.0), PI],
-		["building-m.glb", Vector3(-8.5, 0.0, -85.0), 0.0],
-		["building-n.glb", Vector3(8.5, 0.0, -87.0), PI]
+		["building-a.glb", Vector3(-7.7, 0.0, -7.0), 0.0],
+		["building-b.glb", Vector3(7.7, 0.0, -9.0), PI],
+		["building-c.glb", Vector3(-7.8, 0.0, -20.0), 0.0],
+		["building-d.glb", Vector3(7.8, 0.0, -22.0), PI],
+		["building-e.glb", Vector3(-7.9, 0.0, -33.0), 0.0],
+		["building-f.glb", Vector3(7.9, 0.0, -35.0), PI],
+		["building-g.glb", Vector3(-7.8, 0.0, -46.0), 0.0],
+		["building-h.glb", Vector3(7.8, 0.0, -48.0), PI],
+		["building-i.glb", Vector3(-7.8, 0.0, -59.0), 0.0],
+		["building-j.glb", Vector3(7.8, 0.0, -61.0), PI],
+		["building-k.glb", Vector3(-7.8, 0.0, -72.0), 0.0],
+		["building-l.glb", Vector3(7.8, 0.0, -74.0), PI],
+		["building-m.glb", Vector3(-7.8, 0.0, -85.0), 0.0],
+		["building-n.glb", Vector3(7.8, 0.0, -87.0), PI]
 	]
 	for item in hero_buildings:
-		_add_environment_asset(String(item[0]), item[1], float(item[2]), 1.0)
+		_add_environment_asset(String(item[0]), item[1], float(item[2]), 3.0)
 
 	# Five tall towers create a layered skyline behind the main street.
 	var towers := [
-		["building-skyscraper-a.glb", Vector3(-21.0, 0.0, -48.0), 0.0],
-		["building-skyscraper-b.glb", Vector3(21.0, 0.0, -54.0), 0.0],
-		["building-skyscraper-c.glb", Vector3(-19.0, 0.0, -72.0), 0.0],
-		["building-skyscraper-d.glb", Vector3(19.0, 0.0, -78.0), 0.0],
-		["building-skyscraper-e.glb", Vector3(0.0, 0.0, -101.0), 0.0]
+		["building-skyscraper-a.glb", Vector3(-17.0, 0.0, -48.0), 0.0],
+		["building-skyscraper-b.glb", Vector3(17.0, 0.0, -54.0), 0.0],
+		["building-skyscraper-c.glb", Vector3(-16.5, 0.0, -72.0), 0.0],
+		["building-skyscraper-d.glb", Vector3(16.5, 0.0, -78.0), 0.0],
+		["building-skyscraper-e.glb", Vector3(0.0, 0.0, -105.0), 0.0]
 	]
 	for item in towers:
-		_add_environment_asset(String(item[0]), item[1], float(item[2]), 1.0)
+		_add_environment_asset(String(item[0]), item[1], float(item[2]), 2.7)
 
 	# Sixteen low-detail buildings fill both outer blocks and the distant horizon.
 	var background_blocks := [
-		["low-detail-building-a.glb", Vector3(-27.0, 0.0, -12.0), 0.0, 1.55],
-		["low-detail-building-b.glb", Vector3(27.0, 0.0, -15.0), 0.0, 1.55],
-		["low-detail-building-c.glb", Vector3(-28.0, 0.0, -27.0), 0.0, 1.55],
-		["low-detail-building-d.glb", Vector3(28.0, 0.0, -30.0), 0.0, 1.55],
-		["low-detail-building-e.glb", Vector3(-29.0, 0.0, -42.0), 0.0, 1.55],
-		["low-detail-building-f.glb", Vector3(29.0, 0.0, -45.0), 0.0, 1.55],
-		["low-detail-building-g.glb", Vector3(-30.0, 0.0, -57.0), 0.0, 1.55],
-		["low-detail-building-h.glb", Vector3(30.0, 0.0, -60.0), 0.0, 1.55],
-		["low-detail-building-i.glb", Vector3(-30.0, 0.0, -72.0), 0.0, 1.55],
-		["low-detail-building-j.glb", Vector3(30.0, 0.0, -75.0), 0.0, 1.55],
-		["low-detail-building-k.glb", Vector3(-27.0, 0.0, -87.0), 0.0, 1.55],
-		["low-detail-building-l.glb", Vector3(27.0, 0.0, -90.0), 0.0, 1.55],
-		["low-detail-building-m.glb", Vector3(-35.0, 0.0, -99.0), 0.0, 1.55],
-		["low-detail-building-n.glb", Vector3(35.0, 0.0, -102.0), 0.0, 1.55],
-		["low-detail-building-wide-a.glb", Vector3(-40.0, 0.0, -80.0), 0.0, 1.55],
-		["low-detail-building-wide-b.glb", Vector3(40.0, 0.0, -83.0), 0.0, 1.55]
+		["low-detail-building-a.glb", Vector3(-16.0, 0.0, -12.0), 0.0, 1.55],
+		["low-detail-building-b.glb", Vector3(16.0, 0.0, -15.0), 0.0, 1.55],
+		["low-detail-building-c.glb", Vector3(-16.5, 0.0, -27.0), 0.0, 1.55],
+		["low-detail-building-d.glb", Vector3(16.5, 0.0, -30.0), 0.0, 1.55],
+		["low-detail-building-e.glb", Vector3(-17.0, 0.0, -42.0), 0.0, 1.55],
+		["low-detail-building-f.glb", Vector3(17.0, 0.0, -45.0), 0.0, 1.55],
+		["low-detail-building-g.glb", Vector3(-17.5, 0.0, -57.0), 0.0, 1.55],
+		["low-detail-building-h.glb", Vector3(17.5, 0.0, -60.0), 0.0, 1.55],
+		["low-detail-building-i.glb", Vector3(-17.0, 0.0, -72.0), 0.0, 1.55],
+		["low-detail-building-j.glb", Vector3(17.0, 0.0, -75.0), 0.0, 1.55],
+		["low-detail-building-k.glb", Vector3(-16.5, 0.0, -87.0), 0.0, 1.55],
+		["low-detail-building-l.glb", Vector3(16.5, 0.0, -90.0), 0.0, 1.55],
+		["low-detail-building-m.glb", Vector3(-19.0, 0.0, -99.0), 0.0, 1.55],
+		["low-detail-building-n.glb", Vector3(19.0, 0.0, -102.0), 0.0, 1.55],
+		["low-detail-building-wide-a.glb", Vector3(-21.0, 0.0, -80.0), 0.0, 1.55],
+		["low-detail-building-wide-b.glb", Vector3(21.0, 0.0, -83.0), 0.0, 1.55]
 	]
 	for item in background_blocks:
-		_add_environment_asset(String(item[0]), item[1], float(item[2]), float(item[3]))
+		_add_environment_asset(String(item[0]), item[1], float(item[2]), 2.1)
 
 	# Facade ornaments and parasols make the nearest blocks feel like a lived-in district.
 	_add_environment_asset("detail-awning-wide.glb", Vector3(-8.3, 2.0, -6.8), 0.0, 1.0)
@@ -169,8 +178,8 @@ func _build_city_environment() -> void:
 func _build_street_details() -> void:
 	# Repeating street lamps give the boulevard scale and a clear visual rhythm.
 	for z in [-5.0, -20.0, -35.0, -50.0, -65.0, -80.0, -95.0]:
-		_add_street_lamp(-5.9, z)
-		_add_street_lamp(5.9, z)
+		_add_street_lamp(-5.25, z)
+		_add_street_lamp(5.25, z)
 
 	# Small planted islands add color without hiding the uploaded architecture.
 	for z in [-14.0, -38.0, -62.0, -86.0]:
@@ -242,7 +251,34 @@ func _add_environment_asset(file_name: String, world_position: Vector3, yaw: flo
 	instance.position = world_position
 	instance.rotation.y = yaw
 	instance.scale = Vector3.ONE * asset_scale
+	_style_asset_materials(instance, file_name)
 	add_child(instance)
+
+func _style_asset_materials(root: Node, file_name: String) -> void:
+	var palettes := [
+		Color(0.78, 0.48, 0.34), Color(0.76, 0.68, 0.53),
+		Color(0.38, 0.54, 0.62), Color(0.55, 0.66, 0.58),
+		Color(0.72, 0.61, 0.48), Color(0.48, 0.51, 0.60)
+	]
+	var tint: Color = palettes[abs(file_name.hash()) % palettes.size()]
+	_style_node_recursive(root, tint)
+
+func _style_node_recursive(node: Node, tint: Color) -> void:
+	if node is MeshInstance3D:
+		var mesh_instance := node as MeshInstance3D
+		if mesh_instance.mesh != null:
+			for surface in range(mesh_instance.mesh.get_surface_count()):
+				var source := mesh_instance.get_active_material(surface)
+				var material: StandardMaterial3D
+				if source is StandardMaterial3D:
+					material = (source as StandardMaterial3D).duplicate()
+				else:
+					material = StandardMaterial3D.new()
+				material.albedo_color = tint
+				material.roughness = 0.72
+				mesh_instance.set_surface_override_material(surface, material)
+	for child in node.get_children():
+		_style_node_recursive(child, tint)
 
 func _mat(color: Color, roughness := 0.62, metallic := 0.0) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
