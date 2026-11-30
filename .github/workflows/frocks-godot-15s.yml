@@ -1,4 +1,4 @@
-name: Frocks Godot 4 — 15s MP4
+name: Frender Godot 4 — 30s Cinematic Trailer MP4
 
 on:
   push:
@@ -47,7 +47,7 @@ jobs:
             exit 1
           fi
 
-      - name: Render 15 seconds with Godot Movie Maker
+      - name: Render 30 seconds with Godot Movie Maker
         run: |
           set -o pipefail
           mkdir -p artifacts
@@ -55,9 +55,9 @@ jobs:
             /tmp/godot/Godot_v4.4.1-stable_linux.x86_64 \
             --path godot \
             --rendering-method gl_compatibility \
-            --write-movie ../artifacts/frocks-godot.avi \
+            --write-movie ../artifacts/the-last-city.avi \
             --fixed-fps 24 \
-            --quit-after 360 \
+            --quit-after 720 \
             --resolution 720x1280 2>&1 | tee /tmp/godot-render.log
           if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script|ERROR:" /tmp/godot-render.log; then
             echo "Godot render reported a script or engine error."
@@ -69,7 +69,7 @@ jobs:
         run: |
           ffmpeg -y -i artifacts/frocks-godot.avi -an \
             -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p \
-            -movflags +faststart artifacts/frocks-godot-15s.mp4
+            -movflags +faststart artifacts/the-last-city-30s.mp4
           rm -f artifacts/frocks-godot.avi
 
       - name: Validate MP4 and visible frames
@@ -81,7 +81,7 @@ jobs:
             -of default=noprint_wrappers=1 artifacts/frocks-godot-15s.mp4
           duration=$(ffprobe -v error -show_entries format=duration -of csv=p=0 artifacts/frocks-godot-15s.mp4)
           echo "Duration: $duration"
-          awk -v d="$duration" 'BEGIN { if (d < 14.9 || d > 15.1) exit 1 }'
+          awk -v d="$duration" 'BEGIN { if (d < 29.9 || d > 30.1) exit 1 }'
           ffmpeg -hide_banner -i artifacts/frocks-godot-15s.mp4 \
             -vf "blackdetect=d=0.5:pix_th=0.02" -an -f null - 2>&1 | tee /tmp/blackdetect.log
           if grep -q "black_start:" /tmp/blackdetect.log; then
@@ -98,7 +98,7 @@ jobs:
       - name: Upload Godot render
         uses: actions/upload-artifact@v4
         with:
-          name: frocks-godot-3d-15s
+          name: the-last-city-cinematic-30s
           path: artifacts/frocks-godot-15s.mp4
           if-no-files-found: error
           retention-days: 14
