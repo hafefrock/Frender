@@ -155,7 +155,7 @@ func _build_city_environment() -> void:
 						asset_scale = 1.35
 					elif chosen.begins_with("low-detail"):
 						asset_scale = 0.92
-				elif chosen.begins_with("detail-parasol"):
+					elif chosen.begins_with("detail-parasol"):
 						asset_scale = 0.85
 				_add_environment_asset(chosen, pos, yaw, asset_scale)
 
