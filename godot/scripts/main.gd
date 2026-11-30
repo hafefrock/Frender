@@ -272,7 +272,7 @@ func _style_node_recursive(node: Node, tint: Color) -> void:
 			for surface in range(mesh_instance.mesh.get_surface_count()):
 				var source := mesh_instance.get_active_material(surface)
 				var base_texture: Texture2D = null
-				var base_color := tint
+				var base_color: Color = tint
 				var roughness := 0.72
 				var metallic := 0.04
 				if source is StandardMaterial3D:
@@ -281,14 +281,16 @@ func _style_node_recursive(node: Node, tint: Color) -> void:
 					base_color = original.albedo_color * tint
 					roughness = maxf(original.roughness, 0.48)
 					metallic = original.metallic
+
 				var material := ShaderMaterial.new()
 				material.shader = _architecture_shader()
 				material.set_shader_parameter("base_texture", base_texture)
-			material.set_shader_parameter("has_base_texture", base_texture != null)
-			material.set_shader_parameter("base_tint", base_color)
-			material.set_shader_parameter("surface_roughness", roughness)
-			material.set_shader_parameter("surface_metallic", metallic)
-			mesh_instance.set_surface_override_material(surface, material)
+				material.set_shader_parameter("has_base_texture", base_texture != null)
+				material.set_shader_parameter("base_tint", base_color)
+				material.set_shader_parameter("surface_roughness", roughness)
+				material.set_shader_parameter("surface_metallic", metallic)
+				mesh_instance.set_surface_override_material(surface, material)
+
 	for child in node.get_children():
 		_style_node_recursive(child, tint)
 
