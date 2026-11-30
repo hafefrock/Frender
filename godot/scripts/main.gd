@@ -3,8 +3,8 @@ extends Node3D
 const DURATION := 15.0
 var camera: Camera3D
 var elapsed := 0.0
-var camera_home := Vector3(0.0, 7.0, 17.0)
-var camera_target := Vector3(0.0, -1.5, -43.0)
+var camera_home := Vector3(0.0, 5.8, 13.0)
+var camera_target := Vector3(0.0, -8.0, -34.0)
 
 func _ready() -> void:
 	_setup_world()
@@ -17,8 +17,8 @@ func _setup_world() -> void:
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color(0.10, 0.20, 0.34)
-	sky_material.sky_horizon_color = Color(0.78, 0.66, 0.52)
+	sky_material.sky_top_color = Color(0.075, 0.12, 0.20)
+	sky_material.sky_horizon_color = Color(0.92, 0.57, 0.34)
 	sky_material.ground_bottom_color = Color(0.12, 0.16, 0.20)
 	sky_material.ground_horizon_color = Color(0.48, 0.43, 0.37)
 	sky_material.sun_angle_max = 18.0
@@ -27,7 +27,7 @@ func _setup_world() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.66, 0.73, 0.88)
-	env.ambient_light_energy = 0.82
+	env.ambient_light_energy = 0.72
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.ssao_enabled = true
 	env.ssao_radius = 1.4
@@ -42,7 +42,7 @@ func _setup_world() -> void:
 	sun.name = "GoldenHourSun"
 	sun.rotation_degrees = Vector3(-38.0, -32.0, 0.0)
 	sun.light_color = Color(1.0, 0.82, 0.65)
-	sun.light_energy = 1.75
+	sun.light_energy = 1.35
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 100.0
 	add_child(sun)
@@ -51,13 +51,13 @@ func _setup_world() -> void:
 	fill.name = "CoolSkyFill"
 	fill.rotation_degrees = Vector3(-18.0, 145.0, 0.0)
 	fill.light_color = Color(0.42, 0.62, 1.0)
-	fill.light_energy = 0.48
+	fill.light_energy = 0.32
 	add_child(fill)
 
 	camera = Camera3D.new()
 	camera.name = "CityCinematicCamera"
 	camera.position = camera_home
-	camera.fov = 60.0
+	camera.fov = 54.0
 	camera.near = 0.08
 	camera.far = 180.0
 	add_child(camera)
@@ -256,9 +256,9 @@ func _add_environment_asset(file_name: String, world_position: Vector3, yaw: flo
 
 func _style_asset_materials(root: Node, file_name: String) -> void:
 	var palettes := [
-		Color(0.78, 0.48, 0.34), Color(0.76, 0.68, 0.53),
-		Color(0.38, 0.54, 0.62), Color(0.55, 0.66, 0.58),
-		Color(0.72, 0.61, 0.48), Color(0.48, 0.51, 0.60)
+		Color(0.90, 0.76, 0.63), Color(0.72, 0.82, 0.86),
+		Color(0.78, 0.70, 0.58), Color(0.70, 0.80, 0.70),
+		Color(0.88, 0.72, 0.62), Color(0.68, 0.73, 0.84)
 	]
 	var tint: Color = palettes[abs(file_name.hash()) % palettes.size()]
 	_style_node_recursive(root, tint)
@@ -269,14 +269,17 @@ func _style_node_recursive(node: Node, tint: Color) -> void:
 		if mesh_instance.mesh != null:
 			for surface in range(mesh_instance.mesh.get_surface_count()):
 				var source := mesh_instance.get_active_material(surface)
-				var material: StandardMaterial3D
+				# Keep original GLB textures and material properties; only gently warm existing colors.
 				if source is StandardMaterial3D:
-					material = (source as StandardMaterial3D).duplicate()
-				else:
-					material = StandardMaterial3D.new()
-				material.albedo_color = tint
-				material.roughness = 0.72
-				mesh_instance.set_surface_override_material(surface, material)
+					var material := (source as StandardMaterial3D).duplicate() as StandardMaterial3D
+					material.albedo_color = material.albedo_color.lerp(tint, 0.10)
+					material.roughness = maxf(material.roughness, 0.48)
+					mesh_instance.set_surface_override_material(surface, material)
+				elif source == null:
+					var material := StandardMaterial3D.new()
+					material.albedo_color = tint
+					material.roughness = 0.72
+					mesh_instance.set_surface_override_material(surface, material)
 	for child in node.get_children():
 		_style_node_recursive(child, tint)
 
