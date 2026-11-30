@@ -1,15 +1,46 @@
 extends Node3D
 
-const DURATION := 15.0
+const DURATION := 30.0
 var camera: Camera3D
 var elapsed := 0.0
-var camera_home := Vector3(0.0, 29.0, 34.0)
-var camera_target := Vector3(0.0, 0.5, -8.0)
+var camera_home := Vector3(0.0, 48.0, 58.0)
+var camera_target := Vector3(0.0, 2.0, -18.0)
+
+var trailer_caption: Label
+var trailer_title: Label
+
+func _setup_trailer_titles() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 10
+	add_child(layer)
+	trailer_caption = Label.new()
+	trailer_caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	trailer_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	trailer_caption.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	trailer_caption.offset_bottom = -150.0
+	trailer_caption.add_theme_font_size_override("font_size", 27)
+	trailer_caption.add_theme_color_override("font_color", Color(0.92, 0.91, 0.86))
+	trailer_caption.add_theme_color_override("font_outline_color", Color(0.015, 0.02, 0.03, 0.95))
+	trailer_caption.add_theme_constant_override("outline_size", 5)
+	layer.add_child(trailer_caption)
+
+	trailer_title = Label.new()
+	trailer_title.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	trailer_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	trailer_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	trailer_title.add_theme_font_size_override("font_size", 58)
+	trailer_title.add_theme_color_override("font_color", Color(1.0, 0.88, 0.68))
+	trailer_title.add_theme_color_override("font_outline_color", Color(0.01, 0.015, 0.025, 1.0))
+	trailer_title.add_theme_constant_override("outline_size", 7)
+	layer.add_child(trailer_title)
+	trailer_title.text = ""
+
 
 func _ready() -> void:
 	_setup_world()
 	_build_city_environment()
 	_build_street_details()
+	_setup_trailer_titles()
 
 func _setup_world() -> void:
 	var world := WorldEnvironment.new()
@@ -65,105 +96,91 @@ func _setup_world() -> void:
 	camera.look_at(camera_target, Vector3.UP)
 
 func _build_city_environment() -> void:
-	# Layout mengikuti contoh: 5x5 blok, tiap blok memiliki grid 3x3.
-	var blocks_x := 5
-	var blocks_z := 5
-	var block_cells := 3
-	var cell_size := 2.4
-	var road_width := 3.2
-	var block_span := float(block_cells) * cell_size
+	# Kota dibuat renggang: satu bangunan per blok, dengan plaza sebagai ruang napas.
+	var blocks := 5
+	var block_span := 15.0
+	var road_width := 8.5
 	var step := block_span + road_width
-	var total_w := float(blocks_x) * block_span + float(blocks_x + 1) * road_width
-	var total_d := float(blocks_z) * block_span + float(blocks_z + 1) * road_width
-	var origin_x := -total_w * 0.5 + road_width
-	var origin_z := -total_d * 0.5 + road_width
+	var total_size := float(blocks) * block_span + float(blocks + 1) * road_width
+	var origin := -total_size * 0.5 + road_width
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 2025
+	rng.seed = 2026
 
 	var ground := MeshInstance3D.new()
-	ground.name = "CityAsphaltBase"
+	ground.name = "CityGround"
 	var ground_mesh := PlaneMesh.new()
-	ground_mesh.size = Vector2(total_w + 12.0, total_d + 12.0)
+	ground_mesh.size = Vector2(total_size + 30.0, total_size + 30.0)
 	ground.mesh = ground_mesh
-	ground.position = Vector3(0.0, -0.19, 0.0)
-	ground.material_override = _mat(Color(0.12, 0.145, 0.16), 0.96)
+	ground.position = Vector3(0.0, -0.2, 0.0)
+	ground.material_override = _mat(Color(0.075, 0.095, 0.115), 0.98)
 	add_child(ground)
 
-	var road_mat := _mat(Color(0.045, 0.055, 0.068), 0.94)
-	var sidewalk_mat := _mat(Color(0.40, 0.42, 0.42), 0.9)
-	var curb_mat := _mat(Color(0.66, 0.64, 0.59), 0.86)
-	# Jalan utama dan jalan silang membentuk grid yang konsisten.
-	for i in range(blocks_x + 1):
-		var road_x := origin_x - road_width * 0.5 + float(i) * step
-		_add_city_box("Road_X_%d" % i, Vector3(road_width, 0.035, total_d), Vector3(road_x, -0.095, 0.0), road_mat)
-	for i in range(blocks_z + 1):
-		var road_z := origin_z - road_width * 0.5 + float(i) * step
-		_add_city_box("Road_Z_%d" % i, Vector3(total_w, 0.035, road_width), Vector3(0.0, -0.094, road_z), road_mat)
+	var road_mat := _mat(Color(0.035, 0.045, 0.058), 0.96)
+	var sidewalk_mat := _mat(Color(0.27, 0.30, 0.31), 0.9)
+	var curb_mat := _mat(Color(0.53, 0.53, 0.50), 0.86)
 
-	var commercial := []
+	for i in range(blocks + 1):
+		var road_axis := origin - road_width * 0.5 + float(i) * step
+		_add_city_box("Boulevard_X_%d" % i, Vector3(road_width, 0.04, total_size), Vector3(road_axis, -0.10, 0.0), road_mat)
+		_add_city_box("Boulevard_Z_%d" % i, Vector3(total_size, 0.04, road_width), Vector3(0.0, -0.095, road_axis), road_mat)
+
+	var commercial: Array[String] = []
 	for i in range(14):
 		commercial.append("building-" + String.chr(97 + i) + ".glb")
-	var skyscrapers := []
+	var skyscrapers: Array[String] = []
 	for i in range(5):
 		skyscrapers.append("building-skyscraper-" + String.chr(97 + i) + ".glb")
-	var low_detail := []
+	var low_detail: Array[String] = []
 	for i in range(14):
 		low_detail.append("low-detail-building-" + String.chr(97 + i) + ".glb")
-	var parasols := ["detail-parasol-a.glb", "detail-parasol-b.glb"]
 
-	var center_bx := float(blocks_x - 1) * 0.5
-	var center_bz := float(blocks_z - 1) * 0.5
-	for bx in range(blocks_x):
-		for bz in range(blocks_z):
-			var block_start_x := origin_x + float(bx) * step
-			var block_start_z := origin_z + float(bz) * step
-			var block_center := Vector3(block_start_x + block_span * 0.5, 0.015, block_start_z + block_span * 0.5)
-			_add_city_box("BlockSidewalk_%d_%d" % [bx, bz], Vector3(block_span + 0.42, 0.18, block_span + 0.42), block_center, sidewalk_mat)
-			_add_city_box("BlockCurb_%d_%d" % [bx, bz], Vector3(block_span + 0.56, 0.12, block_span + 0.56), Vector3(block_center.x, 0.10, block_center.z), curb_mat)
+	for bx in range(blocks):
+		for bz in range(blocks):
+			var block_x := origin + float(bx) * step
+			var block_z := origin + float(bz) * step
+			var center := Vector3(block_x + block_span * 0.5, 0.015, block_z + block_span * 0.5)
+			_add_city_box("BlockSidewalk_%d_%d" % [bx, bz], Vector3(block_span + 0.8, 0.16, block_span + 0.8), center, sidewalk_mat)
+			_add_city_box("BlockCurb_%d_%d" % [bx, bz], Vector3(block_span + 1.0, 0.10, block_span + 1.0), Vector3(center.x, 0.10, center.z), curb_mat)
 
-			var is_outer := bx == 0 or bz == 0 or bx == blocks_x - 1 or bz == blocks_z - 1
-			var center_distance := Vector2(float(bx) - center_bx, float(bz) - center_bz).length()
-			var is_downtown := center_distance <= 1.15
-			for cx in range(block_cells):
-				for cz in range(block_cells):
-					var pos := Vector3(
-						block_start_x + (float(cx) + 0.5) * cell_size,
-						0.18,
-						block_start_z + (float(cz) + 0.5) * cell_size
-					)
-					var is_inner := cx == 1 and cz == 1
-					var chosen := ""
-					var yaw := 0.0
-					if is_inner and rng.randf() < 0.35:
-						chosen = parasols[rng.randi_range(0, parasols.size() - 1)]
-					elif is_outer:
-						chosen = low_detail[rng.randi_range(0, low_detail.size() - 1)]
-					elif is_downtown and rng.randf() < 0.72:
-						chosen = skyscrapers[rng.randi_range(0, skyscrapers.size() - 1)]
-					else:
-						chosen = commercial[rng.randi_range(0, commercial.size() - 1)]
-					if cz == 0:
-						yaw = PI
-					elif cz == block_cells - 1:
-						yaw = 0.0
-					elif cx == 0:
-						yaw = -PI * 0.5
-					elif cx == block_cells - 1:
-						yaw = PI * 0.5
-					var asset_scale := 1.0
-					if chosen.begins_with("building-skyscraper"):
-						asset_scale = 1.35
-					elif chosen.begins_with("low-detail"):
-						asset_scale = 0.92
-					elif chosen.begins_with("detail-parasol"):
-						asset_scale = 0.85
-					_add_environment_asset(chosen, pos, yaw, asset_scale)
+			# Sisakan empat blok sebagai taman/plaza, bukan dipenuhi bangunan.
+			var is_plaza := (bx == 0 and bz == 2) or (bx == 4 and bz == 2) or (bx == 2 and bz == 0) or (bx == 2 and bz == 4)
+			if is_plaza:
+				_add_plaza(center.x, center.z)
+				continue
 
-	# Garis marka tipis memperjelas persimpangan tanpa mengganggu grid kota.
-	for i in range(blocks_z + 1):
-		var z := origin_z - road_width * 0.5 + float(i) * step
-		for x in range(-24, 25, 5):
-			_add_city_box("RoadMark_%d_%d" % [i, x], Vector3(0.11, 0.012, 0.85), Vector3(float(x), -0.072, z), _mat(Color(0.91, 0.78, 0.52), 0.72))
+			var distance_to_center := Vector2(float(bx) - 2.0, float(bz) - 2.0).length()
+			var chosen := ""
+			var asset_scale := 1.0
+			if distance_to_center <= 1.1 and ((bx + bz) % 2 == 0):
+				chosen = skyscrapers[rng.randi_range(0, skyscrapers.size() - 1)]
+				asset_scale = 1.18
+			elif bx == 0 or bz == 0 or bx == 4 or bz == 4:
+				chosen = low_detail[rng.randi_range(0, low_detail.size() - 1)]
+				asset_scale = 0.9
+			else:
+				chosen = commercial[rng.randi_range(0, commercial.size() - 1)]
+				asset_scale = 0.95
+
+			# Jarak antarblok lebar; offset kecil memberi komposisi yang tidak kaku.
+			var offset_x := rng.randf_range(-1.0, 1.0)
+			var offset_z := rng.randf_range(-1.0, 1.0)
+			var building_position := Vector3(center.x + offset_x, 0.18, center.z + offset_z)
+			var yaw := float(rng.randi_range(0, 3)) * PI * 0.5
+			_add_environment_asset(chosen, building_position, yaw, asset_scale)
+
+	# Marka pendek hanya di tepi boulevard agar jalan tetap bersih secara visual.
+	for i in range(blocks + 1):
+		var z := origin - road_width * 0.5 + float(i) * step
+		for x in range(-50, 51, 8):
+			_add_city_box("RoadMark_%d_%d" % [i, x], Vector3(0.12, 0.012, 1.1), Vector3(float(x), -0.072, z), _mat(Color(0.82, 0.70, 0.48), 0.78))
+
+func _add_plaza(x: float, z: float) -> void:
+	var plaza_mat := _mat(Color(0.34, 0.36, 0.34), 0.9)
+	var green_mat := _mat(Color(0.10, 0.24, 0.17), 0.96)
+	_add_city_box("PlazaPaving", Vector3(8.0, 0.12, 8.0), Vector3(x, 0.13, z), plaza_mat)
+	for dx in [-2.8, 2.8]:
+		for dz in [-2.8, 2.8]:
+			_add_city_box("PlazaGarden", Vector3(1.7, 0.24, 1.7), Vector3(x + dx, 0.28, z + dz), green_mat)
 
 func _add_city_box(node_name: String, box_size: Vector3, world_position: Vector3, material: Material) -> void:
 	var mesh_instance := MeshInstance3D.new()
@@ -333,10 +350,48 @@ func _mat(color: Color, roughness := 0.62, metallic := 0.0) -> StandardMaterial3
 	return material
 
 func _process(delta: float) -> void:
-	elapsed = fmod(elapsed + delta, DURATION)
+	elapsed = minf(elapsed + delta, DURATION)
 	var t := elapsed
-	var progress := t / DURATION
-	var eased_progress := progress * progress * (3.0 - 2.0 * progress)
-	var forward_travel := 30.0 * eased_progress
-	camera.position = camera_home + Vector3(0.12 * sin(t * TAU / DURATION), 0.10 * sin(t * TAU / 7.0), -forward_travel)
-	camera.look_at(camera_target + Vector3(0.0, 0.0, -forward_travel), Vector3.UP)
+	var p := t / DURATION
+
+	var camera_from := Vector3(0.0, 48.0, 58.0)
+	var camera_mid := Vector3(0.0, 31.0, 32.0)
+	var camera_street := Vector3(0.0, 19.0, 8.0)
+	var camera_rise := Vector3(0.0, 37.0, -24.0)
+	var camera_final := Vector3(0.0, 46.0, -38.0)
+	var target_from := Vector3(0.0, 2.0, -12.0)
+	var target_mid := Vector3(0.0, 5.0, -22.0)
+	var target_street := Vector3(0.0, 7.0, -34.0)
+	var target_rise := Vector3(0.0, 8.0, -42.0)
+	var target_final := Vector3(0.0, 5.0, -32.0)
+
+	if t < 6.0:
+		var q := smoothstep(0.0, 6.0, t)
+		camera.position = camera_from.lerp(camera_mid, q)
+		camera.look_at(target_from.lerp(target_mid, q), Vector3.UP)
+	elif t < 12.0:
+		var q := smoothstep(0.0, 6.0, t - 6.0)
+		camera.position = camera_mid.lerp(camera_street, q)
+		camera.look_at(target_mid.lerp(target_street, q), Vector3.UP)
+	elif t < 20.0:
+		var q := smoothstep(0.0, 8.0, t - 12.0)
+		camera.position = camera_street.lerp(camera_rise, q)
+		camera.look_at(target_street.lerp(target_rise, q), Vector3.UP)
+	else:
+		var q := smoothstep(0.0, 10.0, t - 20.0)
+		camera.position = camera_rise.lerp(camera_final, q)
+		camera.look_at(target_rise.lerp(target_final, q), Vector3.UP)
+
+	trailer_caption.text = ""
+	trailer_title.text = ""
+	if t >= 1.0 and t < 6.0:
+		trailer_caption.text = "A CITY BUILT FOR TOMORROW"
+	elif t >= 7.0 and t < 12.0:
+		trailer_caption.text = "MILLIONS OF LIGHTS. ONE SILENT STORY."
+	elif t >= 14.0 and t < 20.0:
+		trailer_caption.text = "BEHIND EVERY STREET..."
+	elif t >= 21.0 and t < 26.0:
+		trailer_caption.text = "...A WORLD WAITING TO BE DISCOVERED."
+	elif t >= 26.0:
+		trailer_title.text = "THE LAST CITY"
+		trailer_caption.text = "A CINEMATIC CITY TRAILER"
