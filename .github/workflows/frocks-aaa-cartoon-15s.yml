@@ -14,11 +14,11 @@ jobs:
       - name: Install Blender and FFmpeg
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender ffmpeg
+          sudo apt-get install -y blender ffmpeg python3-numpy
       - name: Build character and render
         run: |
           mkdir -p "$RUNNER_TEMP/frocks_aaa"
-          FROCKS_OUT="$RUNNER_TEMP/frocks_aaa" blender -b -t 4 --python rig/build_frocks_aaa.py
+          FROCKS_OUT="$RUNNER_TEMP/frocks_aaa" blender -b -t 4 --python rig/build_frocks_aaa.py || exit 1
       - name: Encode MP4
         run: |
           ffmpeg -y -framerate 24 -i "$RUNNER_TEMP/frocks_aaa/frames/frame_%04d.png" -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p -movflags +faststart "$RUNNER_TEMP/frocks_aaa/frocks_aaa_cartoon_15s.mp4"
