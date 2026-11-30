@@ -9,6 +9,7 @@ var character: Node3D
 var camera: Camera3D
 var arms: Array[Node3D] = []
 var legs: Array[Node3D] = []
+var elapsed := 0.0
 
 func _ready() -> void:
 	_setup_world()
