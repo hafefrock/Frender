@@ -255,10 +255,12 @@ func _add_environment_asset(file_name: String, world_position: Vector3, yaw: flo
 	add_child(instance)
 
 func _style_asset_materials(root: Node, file_name: String) -> void:
+	# Different restrained architectural palettes; preserve embedded GLB albedo maps.
 	var palettes := [
-		Color(0.90, 0.76, 0.63), Color(0.72, 0.82, 0.86),
-		Color(0.78, 0.70, 0.58), Color(0.70, 0.80, 0.70),
-		Color(0.88, 0.72, 0.62), Color(0.68, 0.73, 0.84)
+		Color(0.92, 0.76, 0.61), Color(0.67, 0.79, 0.86),
+		Color(0.83, 0.72, 0.58), Color(0.68, 0.79, 0.68),
+		Color(0.86, 0.67, 0.58), Color(0.72, 0.75, 0.86),
+		Color(0.78, 0.81, 0.77), Color(0.88, 0.82, 0.68)
 	]
 	var tint: Color = palettes[abs(file_name.hash()) % palettes.size()]
 	_style_node_recursive(root, tint)
@@ -269,19 +271,60 @@ func _style_node_recursive(node: Node, tint: Color) -> void:
 		if mesh_instance.mesh != null:
 			for surface in range(mesh_instance.mesh.get_surface_count()):
 				var source := mesh_instance.get_active_material(surface)
-				# Keep original GLB textures and material properties; only gently warm existing colors.
+				var base_texture: Texture2D = null
+				var base_color := tint
+				var roughness := 0.72
+				var metallic := 0.04
 				if source is StandardMaterial3D:
-					var material := (source as StandardMaterial3D).duplicate() as StandardMaterial3D
-					material.albedo_color = material.albedo_color.lerp(tint, 0.10)
-					material.roughness = maxf(material.roughness, 0.48)
-					mesh_instance.set_surface_override_material(surface, material)
-				elif source == null:
-					var material := StandardMaterial3D.new()
-					material.albedo_color = tint
-					material.roughness = 0.72
-					mesh_instance.set_surface_override_material(surface, material)
+					var original := source as StandardMaterial3D
+					base_texture = original.albedo_texture
+					base_color = original.albedo_color * tint
+					roughness = maxf(original.roughness, 0.48)
+					metallic = original.metallic
+				var material := ShaderMaterial.new()
+				material.shader = _architecture_shader()
+				material.set_shader_parameter("base_texture", base_texture)
+			material.set_shader_parameter("has_base_texture", base_texture != null)
+			material.set_shader_parameter("base_tint", base_color)
+			material.set_shader_parameter("surface_roughness", roughness)
+			material.set_shader_parameter("surface_metallic", metallic)
+			mesh_instance.set_surface_override_material(surface, material)
 	for child in node.get_children():
 		_style_node_recursive(child, tint)
+
+func _architecture_shader() -> Shader:
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+uniform sampler2D base_texture : source_color, filter_linear_mipmap_anisotropic;
+uniform bool has_base_texture = false;
+uniform vec4 base_tint : source_color = vec4(0.8, 0.75, 0.68, 1.0);
+uniform float surface_roughness : hint_range(0.0, 1.0) = 0.72;
+uniform float surface_metallic : hint_range(0.0, 1.0) = 0.04;
+
+void fragment() {
+	vec3 tex_color = has_base_texture ? texture(base_texture, UV).rgb : vec3(1.0);
+	vec2 tiled = UV * vec2(7.0, 11.0);
+	vec2 cell = fract(tiled);
+	vec2 cell_id = floor(tiled);
+	float frame_x = step(0.075, cell.x) * step(cell.x, 0.925);
+	float frame_y = step(0.10, cell.y) * step(cell.y, 0.90);
+	float window_mask = frame_x * frame_y;
+	float variation = fract(sin(dot(cell_id, vec2(127.1, 311.7))) * 43758.5453);
+	vec3 glass_a = vec3(0.075, 0.19, 0.27);
+	vec3 glass_b = vec3(0.20, 0.34, 0.42);
+	vec3 glass = mix(glass_a, glass_b, variation * 0.65);
+	float subtle_grain = sin(UV.x * 430.0) * sin(UV.y * 370.0) * 0.012;
+	vec3 facade = tex_color * base_tint.rgb;
+	facade *= 0.965 + subtle_grain;
+	facade = mix(facade, glass, window_mask * 0.38);
+	ALBEDO = facade;
+	ROUGHNESS = surface_roughness;
+	METALLIC = surface_metallic;
+}
+"""
+	return shader
 
 func _mat(color: Color, roughness := 0.62, metallic := 0.0) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
