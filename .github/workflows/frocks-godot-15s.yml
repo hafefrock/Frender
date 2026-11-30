@@ -37,10 +37,16 @@ jobs:
 
       - name: Validate Godot project and scripts
         run: |
-          /tmp/godot/Godot_v4.4.1-stable_linux.x86_64 --headless --editor --path godot --quit
+          set -o pipefail
+          /tmp/godot/Godot_v4.4.1-stable_linux.x86_64 --headless --editor --path godot --quit 2>&1 | tee /tmp/godot-validate.log
+          if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script|ERROR:" /tmp/godot-validate.log; then
+            echo "Godot script validation reported an error."
+            exit 1
+          fi
 
       - name: Render 15 seconds with Godot Movie Maker
         run: |
+          set -o pipefail
           mkdir -p artifacts
           xvfb-run -a -s "-screen 0 1280x1600x24" \
             /tmp/godot/Godot_v4.4.1-stable_linux.x86_64 \
@@ -48,7 +54,12 @@ jobs:
             --write-movie ../artifacts/frocks-godot.avi \
             --fixed-fps 24 \
             --quit-after 360 \
-            --resolution 720x1280
+            --resolution 720x1280 2>&1 | tee /tmp/godot-render.log
+          if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script|ERROR:" /tmp/godot-render.log; then
+            echo "Godot render reported a script or engine error."
+            exit 1
+          fi
+          test -s artifacts/frocks-godot.avi
 
       - name: Encode MP4
         run: |
@@ -57,14 +68,29 @@ jobs:
             -movflags +faststart artifacts/frocks-godot-15s.mp4
           rm -f artifacts/frocks-godot.avi
 
-      - name: Validate MP4
+      - name: Validate MP4 and visible frames
         run: |
+          set -euo pipefail
           test -s artifacts/frocks-godot-15s.mp4
           ffprobe -v error -select_streams v:0 \
             -show_entries stream=codec_name,width,height,r_frame_rate \
             -of default=noprint_wrappers=1 artifacts/frocks-godot-15s.mp4
-          ffprobe -v error -show_entries format=duration \
-            -of default=noprint_wrappers=1 artifacts/frocks-godot-15s.mp4
+          duration=$(ffprobe -v error -show_entries format=duration -of csv=p=0 artifacts/frocks-godot-15s.mp4)
+          echo "Duration: $duration"
+          awk -v d="$duration" 'BEGIN { if (d < 14.9 || d > 15.1) exit 1 }'
+          # Fail if the output is effectively black for half a second or longer.
+          ffmpeg -hide_banner -i artifacts/frocks-godot-15s.mp4 \
+            -vf "blackdetect=d=0.5:pix_th=0.02" -an -f null - 2>&1 | tee /tmp/blackdetect.log
+          if grep -q "black_start:" /tmp/blackdetect.log; then
+            echo "Render contains a sustained black section; refusing to publish."
+            exit 1
+          fi
+          size=$(stat -c%s artifacts/frocks-godot-15s.mp4)
+          echo "MP4 size: $size bytes"
+          if [ "$size" -lt 50000 ]; then
+            echo "MP4 is suspiciously small; likely contains blank frames."
+            exit 1
+          fi
 
       - name: Upload Godot render
         uses: actions/upload-artifact@v4
