@@ -3,8 +3,8 @@ extends Node3D
 const DURATION := 15.0
 var camera: Camera3D
 var elapsed := 0.0
-var camera_home := Vector3(0.0, 5.8, 13.0)
-var camera_target := Vector3(0.0, -8.0, -34.0)
+var camera_home := Vector3(0.0, 17.0, 20.0)
+var camera_target := Vector3(0.0, 0.5, -24.0)
 
 func _ready() -> void:
 	_setup_world()
@@ -57,7 +57,7 @@ func _setup_world() -> void:
 	camera = Camera3D.new()
 	camera.name = "CityCinematicCamera"
 	camera.position = camera_home
-	camera.fov = 54.0
+	camera.fov = 58.0
 	camera.near = 0.08
 	camera.far = 180.0
 	add_child(camera)
@@ -339,5 +339,8 @@ func _mat(color: Color, roughness := 0.62, metallic := 0.0) -> StandardMaterial3
 func _process(delta: float) -> void:
 	elapsed = fmod(elapsed + delta, DURATION)
 	var t := elapsed
-	camera.position = camera_home + Vector3(0.16 * sin(t * TAU / DURATION), 0.05 * sin(t * TAU / 7.0), -0.65 * (t / DURATION))
-	camera.look_at(camera_target + Vector3(0.0, 0.0, -0.65 * (t / DURATION)), Vector3.UP)
+	var progress := t / DURATION
+	var eased_progress := progress * progress * (3.0 - 2.0 * progress)
+	var forward_travel := 19.0 * eased_progress
+	camera.position = camera_home + Vector3(0.12 * sin(t * TAU / DURATION), 0.10 * sin(t * TAU / 7.0), -forward_travel)
+	camera.look_at(camera_target + Vector3(0.0, 0.0, -forward_travel), Vector3.UP)
