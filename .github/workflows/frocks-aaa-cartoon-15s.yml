@@ -1,4 +1,4 @@
-name: Frocks AAA Cartoon 3D - 15s
+name: Frocks AAA Cartoon 3D - 15s # Blender compatibility rebuild
 on:
   push:
     paths:
