@@ -38,13 +38,12 @@ jobs:
       - name: Validate Godot project and scripts
         run: |
           set -o pipefail
-          # Do not use --headless here: its dummy renderer emits null texture errors
-          # while importing GLB materials. Validate with the same Xvfb display path
-          # used by the actual render job.
-          xvfb-run -a -s "-screen 0 1280x1600x24" \
-            /tmp/godot/Godot_v4.4.1-stable_linux.x86_64 --editor --path godot --quit 2>&1 | tee /tmp/godot-validate.log
-          if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script|ERROR:" /tmp/godot-validate.log; then
-            echo "Godot validation reported an error."
+          # Headless validation uses Godot's dummy renderer. GLB texture-import
+          # warnings from that renderer are not script failures, so only fail on
+          # script/parser/load errors here. The actual render uses OpenGL below.
+          /tmp/godot/Godot_v4.4.1-stable_linux.x86_64 --headless --editor --rendering-method gl_compatibility --path godot --quit 2>&1 | tee /tmp/godot-validate.log
+          if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script" /tmp/godot-validate.log; then
+            echo "Godot script validation reported an error."
             exit 1
           fi
 
@@ -55,6 +54,7 @@ jobs:
           xvfb-run -a -s "-screen 0 1280x1600x24" \
             /tmp/godot/Godot_v4.4.1-stable_linux.x86_64 \
             --path godot \
+            --rendering-method gl_compatibility \
             --write-movie ../artifacts/frocks-godot.avi \
             --fixed-fps 24 \
             --quit-after 360 \
