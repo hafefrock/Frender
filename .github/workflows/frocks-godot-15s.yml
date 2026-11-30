@@ -63,32 +63,32 @@ jobs:
             echo "Godot render reported a script or engine error."
             exit 1
           fi
-          test -s artifacts/frocks-godot.avi
+          test -s artifacts/the-last-city.avi
 
       - name: Encode MP4
         run: |
-          ffmpeg -y -i artifacts/frocks-godot.avi -an \
+          ffmpeg -y -i artifacts/the-last-city.avi -an \
             -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p \
             -movflags +faststart artifacts/the-last-city-30s.mp4
-          rm -f artifacts/frocks-godot.avi
+          rm -f artifacts/the-last-city.avi
 
       - name: Validate MP4 and visible frames
         run: |
           set -euo pipefail
-          test -s artifacts/frocks-godot-15s.mp4
+          test -s artifacts/the-last-city-30s.mp4
           ffprobe -v error -select_streams v:0 \
             -show_entries stream=codec_name,width,height,r_frame_rate \
-            -of default=noprint_wrappers=1 artifacts/frocks-godot-15s.mp4
-          duration=$(ffprobe -v error -show_entries format=duration -of csv=p=0 artifacts/frocks-godot-15s.mp4)
+            -of default=noprint_wrappers=1 artifacts/the-last-city-30s.mp4
+          duration=$(ffprobe -v error -show_entries format=duration -of csv=p=0 artifacts/the-last-city-30s.mp4)
           echo "Duration: $duration"
           awk -v d="$duration" 'BEGIN { if (d < 29.9 || d > 30.1) exit 1 }'
-          ffmpeg -hide_banner -i artifacts/frocks-godot-15s.mp4 \
+          ffmpeg -hide_banner -i artifacts/the-last-city-30s.mp4 \
             -vf "blackdetect=d=0.5:pix_th=0.02" -an -f null - 2>&1 | tee /tmp/blackdetect.log
           if grep -q "black_start:" /tmp/blackdetect.log; then
             echo "Render contains a sustained black section; refusing to publish."
             exit 1
           fi
-          size=$(stat -c%s artifacts/frocks-godot-15s.mp4)
+          size=$(stat -c%s artifacts/the-last-city-30s.mp4)
           echo "MP4 size: $size bytes"
           if [ "$size" -lt 50000 ]; then
             echo "MP4 is suspiciously small; likely contains blank frames."
@@ -99,6 +99,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: the-last-city-cinematic-30s
-          path: artifacts/frocks-godot-15s.mp4
+          path: artifacts/the-last-city-30s.mp4
           if-no-files-found: error
           retention-days: 14
