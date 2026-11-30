@@ -38,9 +38,13 @@ jobs:
       - name: Validate Godot project and scripts
         run: |
           set -o pipefail
-          /tmp/godot/Godot_v4.4.1-stable_linux.x86_64 --headless --editor --path godot --quit 2>&1 | tee /tmp/godot-validate.log
+          # Do not use --headless here: its dummy renderer emits null texture errors
+          # while importing GLB materials. Validate with the same Xvfb display path
+          # used by the actual render job.
+          xvfb-run -a -s "-screen 0 1280x1600x24" \
+            /tmp/godot/Godot_v4.4.1-stable_linux.x86_64 --editor --path godot --quit 2>&1 | tee /tmp/godot-validate.log
           if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script|ERROR:" /tmp/godot-validate.log; then
-            echo "Godot script validation reported an error."
+            echo "Godot validation reported an error."
             exit 1
           fi
 
@@ -78,7 +82,6 @@ jobs:
           duration=$(ffprobe -v error -show_entries format=duration -of csv=p=0 artifacts/frocks-godot-15s.mp4)
           echo "Duration: $duration"
           awk -v d="$duration" 'BEGIN { if (d < 14.9 || d > 15.1) exit 1 }'
-          # Fail if the output is effectively black for half a second or longer.
           ffmpeg -hide_banner -i artifacts/frocks-godot-15s.mp4 \
             -vf "blackdetect=d=0.5:pix_th=0.02" -an -f null - 2>&1 | tee /tmp/blackdetect.log
           if grep -q "black_start:" /tmp/blackdetect.log; then
