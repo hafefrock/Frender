@@ -35,7 +35,7 @@ mb=bpy.data.metaballs.new("Organic anatomy");mb.resolution=.04;mb.render_resolut
 parts=[((-.17,0,.55),(.19,.17,.48)),((.17,0,.55),(.19,.17,.48)),((0,0,1.02),(.34,.20,.24)),((0,0,1.43),(.39,.22,.48)),((0,0,1.82),(.14,.14,.20)),((0,0,2.25),(.29,.24,.38)),((-.34,0,1.69),(.18,.18,.18)),((.34,0,1.69),(.18,.18,.18)),((-.48,0,1.39),(.105,.105,.32)),((.48,0,1.39),(.105,.105,.32)),((-.53,-.03,1.12),(.085,.09,.26)),((.53,-.03,1.12),(.085,.09,.26)),((-.55,-.06,.94),(.095,.075,.12)),((.55,-.06,.94),(.095,.075,.12))]
 for pos,sc in parts:
  e=mb.elements.new();e.co=pos;e.radius=1;e.stiffness=2;e.size_x=sc[0];e.size_y=sc[1];e.size_z=sc[2]
-bpy.context.view_layer.objects.active=ob;bpy.ops.object.convert(target="MESH");body=bpy.context.object;body.name="Frocks seamless anatomy";body.data.materials.append(skin)
+bpy.ops.object.select_all(action="DESELECT");ob.select_set(True);bpy.context.view_layer.objects.active=ob;bpy.ops.object.convert(target="MESH");body=bpy.context.view_layer.objects.active;body.name="Frocks seamless anatomy";body.data.materials.append(skin)
 for p in body.data.polygons:p.use_smooth=True
 uv("Jaw",(0,-.095,2.10),(.235,.185,.20),skin)
 for s,n in [(-1,"L"),(1,"R")]:
