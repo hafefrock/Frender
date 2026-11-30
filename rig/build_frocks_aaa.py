@@ -70,7 +70,7 @@ for fr,loc in [(1,(3.2,-7.5,2.45)),(91,(.4,-8,2.25)),(181,(-2.6,-7.4,2.55)),(271
  cam.location=loc;cam.rotation_euler=(target.location-cam.location).to_track_quat("-Z","Y").to_euler();cam.keyframe_insert(data_path="location",frame=fr);cam.keyframe_insert(data_path="rotation_euler",frame=fr)
 for fr,sc in [(1,(1,1,1)),(46,(1.008,1,1.012)),(91,(1,1,1)),(136,(.997,1,.995)),(181,(1,1,1)),(226,(1.008,1,1.012)),(271,(1,1,1)),(316,(.997,1,.995)),(361,(1,1,1))]:
  body.scale=sc;body.keyframe_insert(data_path="scale",frame=fr)
-scene=bpy.context.scene;scene.frame_start=1;scene.frame_end=360;scene.render.fps=24;scene.render.engine="BLENDER_EEVEE_NEXT";scene.eevee.taa_render_samples=64;scene.render.resolution_x=720;scene.render.resolution_y=1280;scene.render.resolution_percentage=100;scene.view_settings.view_transform="AgX";scene.render.image_settings.file_format="PNG"
+scene=bpy.context.scene;scene.frame_start=1;scene.frame_end=360;scene.render.fps=24;scene.render.engine="BLENDER_EEVEE";scene.eevee.taa_render_samples=64;scene.render.resolution_x=720;scene.render.resolution_y=1280;scene.render.resolution_percentage=100;scene.view_settings.view_transform="AgX";scene.render.image_settings.file_format="PNG"
 scene.frame_set(1);bpy.context.view_layer.update();bpy.ops.wm.save_as_mainfile(filepath=os.path.join(O,"frocks_aaa_cartoon.blend"))
 bpy.ops.object.select_all(action="DESELECT")
 for o in bpy.data.objects:
