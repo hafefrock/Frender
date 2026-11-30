@@ -14,10 +14,11 @@ var camera: Camera3D
 var arms: Array[Node3D] = []
 var legs: Array[Node3D] = []
 var elapsed := 0.0
-var camera_home := Vector3(0.0, 1.78, 7.4)
+var camera_home := Vector3(0.0, 2.35, 9.0)
 
 func _ready() -> void:
 	_setup_world()
+	_build_city_environment()
 	_build_character()
 
 func _setup_world() -> void:
@@ -60,31 +61,125 @@ func _setup_world() -> void:
 
 	camera = Camera3D.new()
 	camera.position = camera_home
-	camera.fov = 33.0
+	camera.fov = 42.0
 	camera.near = 0.05
 	camera.far = 80.0
 	add_child(camera)
 	camera.current = true
-	camera.look_at(Vector3(0.0, 1.65, 0.0), Vector3.UP)
+	camera.look_at(Vector3(0.0, 1.55, -1.0), Vector3.UP)
 
-	var floor := MeshInstance3D.new()
-	var floor_mesh := PlaneMesh.new()
-	floor_mesh.size = Vector2(30.0, 30.0)
-	floor.mesh = floor_mesh
-	floor.position.y = -0.12
-	floor.material_override = _mat(Color(0.035, 0.047, 0.071), 0.9)
-	add_child(floor)
 
-	var plinth := MeshInstance3D.new()
-	var plinth_mesh := CylinderMesh.new()
-	plinth_mesh.top_radius = 0.88
-	plinth_mesh.bottom_radius = 0.88
-	plinth_mesh.height = 0.16
-	plinth_mesh.radial_segments = 64
-	plinth.mesh = plinth_mesh
-	plinth.position.y = -0.045
-	plinth.material_override = _mat(Color(0.055, 0.072, 0.105), 0.42, 0.16)
-	add_child(plinth)
+
+# Compose the uploaded GLB kit into a small cinematic city street.
+func _build_city_environment() -> void:
+	var ground := MeshInstance3D.new()
+	ground.name = "CityGround"
+	var ground_mesh := PlaneMesh.new()
+	ground_mesh.size = Vector2(52.0, 58.0)
+	ground.mesh = ground_mesh
+	ground.position = Vector3(0.0, -0.16, -8.0)
+	ground.material_override = _mat(Color(0.12, 0.15, 0.18), 0.94)
+	add_child(ground)
+
+	var road := MeshInstance3D.new()
+	road.name = "MainRoad"
+	var road_mesh := PlaneMesh.new()
+	road_mesh.size = Vector2(8.0, 48.0)
+	road.mesh = road_mesh
+	road.position = Vector3(0.0, -0.125, -8.0)
+	road.material_override = _mat(Color(0.055, 0.064, 0.078), 0.92)
+	add_child(road)
+
+	for side in [-1.0, 1.0]:
+		var sidewalk := MeshInstance3D.new()
+		sidewalk.name = "Sidewalk"
+		var sidewalk_mesh := BoxMesh.new()
+		sidewalk_mesh.size = Vector3(2.6, 0.18, 48.0)
+		sidewalk.mesh = sidewalk_mesh
+		sidewalk.position = Vector3(side * 5.25, -0.055, -8.0)
+		sidewalk.material_override = _mat(Color(0.30, 0.32, 0.34), 0.9)
+		add_child(sidewalk)
+
+	for z in range(-26, 13, 4):
+		var dash := MeshInstance3D.new()
+		dash.name = "RoadLaneMark"
+		var dash_mesh := BoxMesh.new()
+		dash_mesh.size = Vector3(0.12, 0.012, 1.65)
+		dash.mesh = dash_mesh
+		dash.position = Vector3(0.0, -0.055, float(z))
+		dash.material_override = _mat(Color(0.88, 0.78, 0.48), 0.7)
+		add_child(dash)
+
+	# Buildings use their original imported materials and textures.
+	var placements := [
+		["building-a.glb", Vector3(-6.8, 0.0, -7.0), 0.0, 1.0],
+		["building-b.glb", Vector3(6.8, 0.0, -9.0), PI, 1.0],
+		["building-c.glb", Vector3(-7.8, 0.0, -19.0), 0.12, 1.0],
+		["building-d.glb", Vector3(7.8, 0.0, -21.0), PI - 0.12, 1.0],
+		["building-e.glb", Vector3(-13.0, 0.0, -12.0), 0.2, 1.0],
+		["building-f.glb", Vector3(13.0, 0.0, -14.0), PI - 0.2, 1.0],
+		["building-g.glb", Vector3(-14.0, 0.0, -29.0), 0.0, 1.0],
+		["building-h.glb", Vector3(14.0, 0.0, -31.0), PI, 1.0],
+		["building-i.glb", Vector3(-5.8, 0.0, -34.0), 0.0, 1.0],
+		["building-j.glb", Vector3(5.8, 0.0, -37.0), PI, 1.0],
+		["building-k.glb", Vector3(-16.0, 0.0, -43.0), 0.0, 1.0],
+		["building-l.glb", Vector3(16.0, 0.0, -45.0), PI, 1.0],
+		["building-m.glb", Vector3(-8.0, 0.0, -51.0), 0.0, 1.0],
+		["building-n.glb", Vector3(8.0, 0.0, -53.0), PI, 1.0],
+		["building-skyscraper-a.glb", Vector3(-20.0, 0.0, -55.0), 0.0, 1.0],
+		["building-skyscraper-b.glb", Vector3(20.0, 0.0, -58.0), 0.0, 1.0],
+		["building-skyscraper-c.glb", Vector3(-12.0, 0.0, -68.0), 0.0, 1.0],
+		["building-skyscraper-d.glb", Vector3(12.0, 0.0, -70.0), 0.0, 1.0],
+		["building-skyscraper-e.glb", Vector3(0.0, 0.0, -82.0), 0.0, 1.0]
+	]
+	for item in placements:
+		_add_environment_asset(String(item[0]), item[1], float(item[2]), float(item[3]))
+
+	# Low-detail variants extend the skyline without overloading the foreground.
+	var low_detail := [
+		["low-detail-building-a.glb", Vector3(-24.0, 0.0, -18.0), 0.0, 1.6],
+		["low-detail-building-b.glb", Vector3(24.0, 0.0, -22.0), 0.0, 1.6],
+		["low-detail-building-c.glb", Vector3(-25.0, 0.0, -40.0), 0.0, 1.6],
+		["low-detail-building-d.glb", Vector3(25.0, 0.0, -43.0), 0.0, 1.6],
+		["low-detail-building-e.glb", Vector3(-25.0, 0.0, -62.0), 0.0, 1.6],
+		["low-detail-building-f.glb", Vector3(25.0, 0.0, -65.0), 0.0, 1.6],
+		["low-detail-building-g.glb", Vector3(-31.0, 0.0, -28.0), 0.0, 1.6],
+		["low-detail-building-h.glb", Vector3(31.0, 0.0, -31.0), 0.0, 1.6],
+		["low-detail-building-i.glb", Vector3(-31.0, 0.0, -51.0), 0.0, 1.6],
+		["low-detail-building-j.glb", Vector3(31.0, 0.0, -54.0), 0.0, 1.6],
+		["low-detail-building-k.glb", Vector3(-20.0, 0.0, -78.0), 0.0, 1.6],
+		["low-detail-building-l.glb", Vector3(20.0, 0.0, -81.0), 0.0, 1.6],
+		["low-detail-building-m.glb", Vector3(-29.0, 0.0, -78.0), 0.0, 1.6],
+		["low-detail-building-n.glb", Vector3(29.0, 0.0, -81.0), 0.0, 1.6],
+		["low-detail-building-wide-a.glb", Vector3(-36.0, 0.0, -70.0), 0.0, 1.6],
+		["low-detail-building-wide-b.glb", Vector3(36.0, 0.0, -73.0), 0.0, 1.6]
+	]
+	for item in low_detail:
+		_add_environment_asset(String(item[0]), item[1], float(item[2]), float(item[3]))
+
+	# Decorative facade pieces are placed near the nearer shop fronts.
+	_add_environment_asset("detail-awning-wide.glb", Vector3(-6.8, 2.0, -6.8), 0.0, 1.0)
+	_add_environment_asset("detail-awning.glb", Vector3(6.8, 2.0, -8.8), PI, 1.0)
+	_add_environment_asset("detail-overhang-wide.glb", Vector3(-7.8, 2.3, -18.8), 0.0, 1.0)
+	_add_environment_asset("detail-overhang.glb", Vector3(7.8, 2.3, -20.8), PI, 1.0)
+	_add_environment_asset("detail-parasol-a.glb", Vector3(-4.8, 0.0, -5.0), 0.0, 1.0)
+	_add_environment_asset("detail-parasol-b.glb", Vector3(4.8, 0.0, -7.5), 0.0, 1.0)
+
+func _add_environment_asset(file_name: String, world_position: Vector3, yaw: float, asset_scale: float) -> void:
+	var path := "res://assets/environments/buildings/" + file_name
+	if not ResourceLoader.exists(path):
+		push_warning("Environment asset not found: " + path)
+		return
+	var packed := load(path) as PackedScene
+	if packed == null:
+		push_warning("Environment asset could not be imported: " + path)
+		return
+	var instance := packed.instantiate()
+	instance.name = file_name.get_basename().replace("-", "_")
+	instance.position = world_position
+	instance.rotation.y = yaw
+	instance.scale = Vector3.ONE * asset_scale
+	add_child(instance)
 
 func _mat(color: Color, roughness := 0.62, metallic := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
