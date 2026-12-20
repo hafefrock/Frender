@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>Desa 3D</title>
+<style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.174.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.174.0/examples/jsm/" } }</script></head>
+<body><canvas id="c" width="854" height="480"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { Sky } from 'three/addons/objects/Sky.js';
+function createRNG(seed = 1337) {
+let s = seed >>> 0;
+return () => {
+s = (s * 1664525 + 1013904223) >>> 0;
+return s / 4294967296;
+};
+}
+const rng = createRNG(202612);
+function hash2(x, z) {
+const h = Math.sin(x * 127.1 + z * 311.7) * 43758.5453123;
+return h - Math.floor(h);
+}
+function smoothstep(edge0, edge1, x) {
+const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+return t * t * (3 - 2 * t);
+}
+function lerp(a, b, t) { return a + (b - a) * t; }
+function valueNoise(x, z) {
+const ix = Math.floor(x), iz = Math.floor(z);
+const fx = x - ix, fz = z - iz;
+const ux = fx * fx * (3 - 2 * fx);
+const uz = fz * fz * (3 - 2 * fz);
+const a = hash2(ix, iz);
+const b = hash2(ix + 1, iz);
+const c = hash2(ix, iz + 1);
+const d = hash2(ix + 1, iz + 1);
+return lerp(lerp(a, b, ux), lerp(c, d, ux), uz);
+}
+function fbm(x, z, octaves = 4) {
+let val = 0, amp = 0.5, freq = 1;
+for (let i = 0; i < octaves; i++) {
+val += valueNoise(x * freq, z * freq) * amp;
+freq *= 2.04;
+amp *= 0.48;
+}
+return val;
+}
+const W = 854, H = 480;
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: false, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.setSize(W, H, false);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0xd8c3a3, 0.0046);
+const camera = new THREE.PerspectiveCamera(48, W / H, 0.25, 650);
+camera.position.set(27, 13.5, 36);
+function makeCanvas(w, h) {
+const c = document.createElement('canvas');
+c.width = w; c.height = h;
+return c;
+}
+function setupTex(canvas, rx = 1, ry = 1, isColor = true) {
+const tex = new THREE.CanvasTexture(canvas);
+tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+tex.repeat.set(rx, ry);
+tex.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
+if (isColor) tex.colorSpace = THREE.SRGBColorSpace;
+return tex;
+}
+function createRoofTextures() {
+const w = 512, h = 512;
+const col = makeCanvas(w, h), bmp = makeCanvas(w, h);
+const cc = col.getContext('2d'), bc = bmp.getContext('2d');
+cc.fillStyle = '#5e2c1c'; cc.fillRect(0, 0, w, h);
+bc.fillStyle = '#202020'; bc.fillRect(0, 0, w, h);
+const cols = 12, rows = 10;
+const cw = w / cols, ch = h / rows;
+for (let r = 0; r < rows; r++) {
+for (let c = 0; c < cols; c++) {
+const x = c * cw, y = r * ch;
+const tone = 0.78 + hash2(c * 3.1, r * 5.7) * 0.42;
+const moss = hash2(c * 7.2 + 9, r * 4.3 + 2) > 0.80;
+const cr = Math.min(255, Math.floor((moss ? 95 : 158) * tone));
+const cg = Math.min(255, Math.floor((moss ? 92 : 68) * tone));
+const cb = Math.min(255, Math.floor((moss ? 52 : 42) * tone));
+const grad = cc.createLinearGradient(x, y, x + cw, y);
+grad.addColorStop(0, `rgb(${Math.floor(cr * 0.6)},${Math.floor(cg * 0.6)},${Math.floor(cb * 0.6)})`);
+grad.addColorStop(0.5, `rgb(${cr},${cg},${cb})`);
+grad.addColorStop(1, `rgb(${Math.floor(cr * 0.55)},${Math.floor(cg * 0.55)},${Math.floor(cb * 0.55)})`);
+cc.fillStyle = grad;
+cc.fillRect(x + 1, y, cw - 2, ch - 2);
+const sg = cc.createLinearGradient(0, y + ch * 0.68, 0, y + ch);
+sg.addColorStop(0, 'rgba(0,0,0,0)');
+sg.addColorStop(1, 'rgba(20,8,4,0.55)');
+cc.fillStyle = sg;
+cc.fillRect(x, y + ch * 0.68, cw, ch * 0.32);
+const bg = bc.createLinearGradient(x, y, x + cw, y);
+bg.addColorStop(0, '#303030');
+bg.addColorStop(0.5, '#eaeaea');
+bg.addColorStop(1, '#303030');
+bc.fillStyle = bg;
+bc.fillRect(x + 1, y, cw - 2, ch - 3);
+}
+}
+return {
+map: setupTex(col, 3, 2, true),
+bumpMap: setupTex(bmp, 3, 2, false)
+};
+}
+function createWoodTextures(dark = false) {
+const w = 512, h = 512;
+const col = makeCanvas(w, h), bmp = makeCanvas(w, h);
+const cc = col.getContext('2d'), bc = bmp.getContext('2d');
+cc.fillStyle = dark ? '#4a3120' : '#7b5336';
+cc.fillRect(0, 0, w, h);
+bc.fillStyle = '#808080';
+bc.fillRect(0, 0, w, h);
+const planks = 8;
+const ph = h / planks;
+for (let p = 0; p < planks; p++) {
+const y0 = p * ph;
+const shift = (hash2(p, 11) - 0.5) * 26;
+const br = (dark ? 78 : 124) + shift;
+const bg = (dark ? 52 : 84) + shift * 0.7;
+const bb = (dark ? 34 : 55) + shift * 0.5;
+cc.fillStyle = `rgb(${br},${bg},${bb})`;
+cc.fillRect(0, y0, w, ph - 2);
+for (let i = 0; i < 42; i++) {
+const gy = y0 + (i / 42) * (ph - 2);
+const alpha = 0.06 + hash2(i, p * 5) * 0.14;
+cc.strokeStyle = hash2(p, i) > 0.5 ? `rgba(25,14,6,${alpha})` : `rgba(215,175,130,${alpha * 0.5})`;
+cc.lineWidth = 1 + hash2(i, p) * 1.6;
+cc.beginPath();
+for (let x = 0; x <= w; x += 24) {
+const dy = Math.sin(x * 0.015 + p * 2.1 + i * 0.4) * 2.2;
+if (x === 0) cc.moveTo(x, gy + dy);
+else cc.lineTo(x, gy + dy);
+}
+cc.stroke();
+bc.strokeStyle = hash2(p, i) > 0.5 ? 'rgba(60,60,60,0.35)' : 'rgba(200,200,200,0.25)';
+bc.stroke();
+}
+cc.fillStyle = 'rgba(20,10,5,0.65)';
+cc.fillRect(0, y0 + ph - 2, w, 2);
+bc.fillStyle = '#141414';
+bc.fillRect(0, y0 + ph - 2, w, 2);
+}
+return {
+map: setupTex(col, 2, 2, true),
+bumpMap: setupTex(bmp, 2, 2, false)
+};
+}
+function createPlasterTextures() {
+const w = 512, h = 512;
+const col = makeCanvas(w, h), bmp = makeCanvas(w, h);
+const cc = col.getContext('2d'), bc = bmp.getContext('2d');
+cc.fillStyle = '#e7dfd0';
+cc.fillRect(0, 0, w, h);
+bc.fillStyle = '#808080';
+bc.fillRect(0, 0, w, h);
+for (let i = 0; i < 6500; i++) {
+const x = hash2(i, 1.3) * w;
+const y = hash2(i, 2.7) * h;
+const s = 1 + hash2(i, 4.1) * 8;
+const d = hash2(i, 7.9);
+cc.fillStyle = d > 0.5 ? 'rgba(255,250,240,0.06)' : 'rgba(130,115,92,0.06)';
+cc.fillRect(x, y, s, s);
+bc.fillStyle = d > 0.5 ? 'rgba(220,220,220,0.08)' : 'rgba(50,50,50,0.08)';
+bc.fillRect(x, y, s, s);
+}
+const grad = cc.createLinearGradient(0, h * 0.65, 0, h);
+grad.addColorStop(0, 'rgba(90,82,64,0)');
+grad.addColorStop(1, 'rgba(72,66,48,0.28)');
+cc.fillStyle = grad;
+cc.fillRect(0, h * 0.65, w, h * 0.35);
+return {
+map: setupTex(col, 1, 1, true),
+bumpMap: setupTex(bmp, 1, 1, false)
+};
+}
+function createStoneTextures() {
+const w = 512, h = 512;
+const col = makeCanvas(w, h), bmp = makeCanvas(w, h);
+const cc = col.getContext('2d'), bc = bmp.getContext('2d');
+cc.fillStyle = '#5c5850'; cc.fillRect(0, 0, w, h);
+bc.fillStyle = '#1d1d1d'; bc.fillRect(0, 0, w, h);
+const rows = 9, cols = 6;
+for (let r = 0; r < rows; r++) {
+const offset = (r % 2) * (w / cols) * 0.45;
+for (let c = -1; c <= cols; c++) {
+const cx = (c + 0.5) * (w / cols) + offset + (hash2(c, r) - 0.5) * 14;
+const cy = (r + 0.5) * (h / rows) + (hash2(r, c) - 0.5) * 8;
+const rx = (w / cols) * (0.4 + hash2(c + 3, r) * 0.11);
+const ry = (h / rows) * (0.37 + hash2(r + 5, c) * 0.11);
+const v = 96 + hash2(c * 2.1, r * 3.7) * 62;
+const moss = hash2(c * 6.3, r * 2.9) > 0.78;
+cc.fillStyle = moss ? `rgb(${v * 0.8},${v * 0.92},${v * 0.66})` : `rgb(${v + 4},${v + 1},${v - 4})`;
+cc.beginPath(); cc.ellipse(cx, cy, rx, ry, (hash2(c, r) - 0.5) * 0.25, 0, Math.PI * 2); cc.fill();
+cc.strokeStyle = 'rgba(30,28,24,0.6)'; cc.lineWidth = 2; cc.stroke();
+const bg = bc.createRadialGradient(cx, cy, ry * 0.2, cx, cy, rx);
+bg.addColorStop(0, '#f0f0f0'); bg.addColorStop(0.85, '#8c8c8c'); bg.addColorStop(1, '#202020');
+bc.fillStyle = bg;
+bc.beginPath(); bc.ellipse(cx, cy, rx, ry, (hash2(c, r) - 0.5) * 0.25, 0, Math.PI * 2); bc.fill();
+}
+}
+return {
+map: setupTex(col, 2, 1, true),
+bumpMap: setupTex(bmp, 2, 1, false)
+};
+}
+function createBambooWeaveTexture() {
+const w = 256, h = 256;
+const col = makeCanvas(w, h);
+const cc = col.getContext('2d');
+cc.fillStyle = '#9c7c4f'; cc.fillRect(0, 0, w, h);
+const step = 16;
+for (let y = 0; y < h; y += step) {
+for (let x = 0; x < w; x += step) {
+const checker = ((x / step) + (y / step)) % 2 === 0;
+const v = (hash2(x, y) - 0.5) * 18;
+cc.fillStyle = checker
+? `rgb(${168 + v},${134 + v * 0.8},${84 + v * 0.6})`
+: `rgb(${132 + v},${102 + v * 0.8},${60 + v * 0.6})`;
+cc.fillRect(x + 1, y + 1, step - 2, step - 2);
+}
+}
+return setupTex(col, 3, 2, true);
+}
+function createGroundDetailTexture() {
+const w = 512, h = 512;
+const col = makeCanvas(w, h);
+const cc = col.getContext('2d');
+cc.fillStyle = '#dcdcdc'; cc.fillRect(0, 0, w, h);
+for (let i = 0; i < 18000; i++) {
+const x = hash2(i, 3.1) * w;
+const y = hash2(i, 6.7) * h;
+const b = Math.floor(175 + hash2(i, 9.2) * 75);
+cc.fillStyle = `rgb(${b},${b},${b})`;
+cc.fillRect(x, y, 2 + hash2(i, 1.1) * 3, 2 + hash2(i, 2.2) * 3);
+}
+return setupTex(col, 24, 24, false);
+}
+function createLeafClusterTexture() {
+const w = 256, h = 256;
+const c = makeCanvas(w, h);
+const ctx = c.getContext('2d');
+ctx.clearRect(0, 0, w, h);
+ctx.strokeStyle = '#3d2c1b';
+ctx.lineWidth = 3;
+ctx.beginPath(); ctx.moveTo(128, 220); ctx.lineTo(128, 45); ctx.stroke();
+for (let i = 0; i < 42; i++) {
+const a = rng() * Math.PI * 2;
+const rad = Math.pow(rng(), 0.72) * 88;
+const lx = 128 + Math.cos(a) * rad;
+const ly = 126 + Math.sin(a) * rad * 0.9;
+const lw = 14 + rng() * 14;
+const lh = 26 + rng() * 24;
+const rot = a + Math.PI * 0.5 + (rng() - 0.5) * 0.9;
+ctx.save();
+ctx.translate(lx, ly);
+ctx.rotate(rot);
+const lum = 0.68 + rng() * 0.55;
+ctx.fillStyle = `rgb(${Math.min(255, Math.floor(72 * lum))},${Math.min(255, Math.floor(124 * lum))},${Math.min(255, Math.floor(54 * lum))})`;
+ctx.beginPath();
+ctx.moveTo(0, -lh * 0.55);
+ctx.quadraticCurveTo(lw * 0.75, 0, 0, lh * 0.55);
+ctx.quadraticCurveTo(-lw * 0.75, 0, 0, -lh * 0.55);
+ctx.fill();
+ctx.strokeStyle = `rgba(40,68,28,0.35)`;
+ctx.lineWidth = 1;
+ctx.beginPath(); ctx.moveTo(0, -lh * 0.45); ctx.lineTo(0, lh * 0.45); ctx.stroke();
+ctx.restore();
+}
+const tex = new THREE.CanvasTexture(c);
+tex.colorSpace = THREE.SRGBColorSpace;
+return tex;
+}
+function createSoftDiscTexture(inner = 'rgba(255,255,255,1)', outer = 'rgba(255,255,255,0)') {
+const c = makeCanvas(128, 128);
+const ctx = c.getContext('2d');
+const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+g.addColorStop(0, inner);
+g.addColorStop(0.45, inner.replace('1)', '0.45)'));
+g.addColorStop(1, outer);
+ctx.fillStyle = g;
+ctx.fillRect(0, 0, 128, 128);
+return new THREE.CanvasTexture(c);
+}
+const roofTex = createRoofTextures();
+const woodTex = createWoodTextures(false);
+const darkWoodTex = createWoodTextures(true);
+const plasterTex = createPlasterTextures();
+const stoneTex = createStoneTextures();
+const bambooTex = createBambooWeaveTexture();
+const groundDetailTex = createGroundDetailTexture();
+const leafClusterTex = createLeafClusterTexture();
+const smokeTex = createSoftDiscTexture('rgba(235,232,226,1)', 'rgba(235,232,226,0)');
+const glowTex = createSoftDiscTexture('rgba(255,238,160,1)', 'rgba(255,190,60,0)');
+const WATER_LEVEL = 0.2;
+const BRIDGE_Z = 5.5;
+function getRiverCenterX(z) {
+return -2.5 + Math.sin(z * 0.052) * 8.5 + Math.cos(z * 0.025 + 1.1) * 3.5;
+}
+function getRiverWidth(z) {
+return 4.6 + Math.sin(z * 0.09 + 0.5) * 0.9;
+}
+function getPathCenterZ(x) {
+return BRIDGE_Z + Math.sin((x - getRiverCenterX(BRIDGE_Z)) * 0.065) * 4.2;
+}
+const FLAT_ZONES = [
+{ x: 14.5, z: -2.0, r: 7.0, h: 3.1 },   // Rumah Utama 1 (Timur)
+{ x: 24.0, z: 11.5, r: 6.5, h: 3.6 },   // Rumah 2 (Tenggara)
+{ x: 15.0, z: -15.5, r: 6.0, h: 3.5 },  // Rumah 3 (Timur Laut)
+{ x: -16.5, z: -1.5, r: 5.5, h: 2.9 },  // Rumah 4 (Barat)
+{ x: -10.5, z: 14.0, r: 4.5, h: 2.5 },  // Saung dekat sawah & sungai
+{ x: 11.5, z: 9.8, r: 2.8, h: 2.85 },   // Sumur Timba
+];
+const PADDY_TERRACES = [
+{ xMin: -34, xMax: -17, zMin: 9, zMax: 24, h: 2.45 },
+{ xMin: -40, xMax: -20, zMin: 24, zMax: 37, h: 3.55 },
+{ xMin: -42, xMax: -21, zMin: -23, zMax: -9, h: 3.35 },
+{ xMin: -35, xMax: -18, zMin: -9, zMax: 3, h: 2.55 },
+];
+function getBaseTerrainHeight(x, z) {
+let h = 2.6;
+h += (fbm(x * 0.022 + 12.4, z * 0.022 - 8.1, 4) - 0.45) * 4.4;
+const dist = Math.hypot(x * 0.9, z * 0.95);
+if (dist > 34) {
+const edge = smoothstep(34, 86, dist);
