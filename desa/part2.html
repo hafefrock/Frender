@@ -1,0 +1,370 @@
+h += edge * (10.5 + fbm(x * 0.04, z * 0.04, 3) * 14.0);
+}
+if (z < -26) {
+const north = smoothstep(-26, -78, z);
+h += north * (11.0 + fbm(x * 0.032 + 4, z * 0.032, 4) * 16.0);
+}
+const pathZ = getPathCenterZ(x);
+const dPath = Math.abs(z - pathZ);
+if (dPath < 3.4 && Math.abs(x) < 42) {
+const pf = 1 - smoothstep(1.2, 3.4, dPath);
+h = lerp(h, 2.75 + Math.sin(x * 0.08) * 0.25, pf * 0.55);
+}
+return h;
+}
+function getTerrainHeight(x, z) {
+let h = getBaseTerrainHeight(x, z);
+for (const p of PADDY_TERRACES) {
+const dx = Math.max(p.xMin - x, 0, x - p.xMax);
+const dz = Math.max(p.zMin - z, 0, z - p.zMax);
+const d = Math.hypot(dx, dz);
+if (d < 4.0) {
+const blend = 1 - smoothstep(0.5, 4.0, d);
+const onEdge = d === 0 && (Math.min(x - p.xMin, p.xMax - x, z - p.zMin, p.zMax - z) < 0.75);
+const targetH = onEdge ? p.h + 0.26 : p.h - 0.14;
+h = lerp(h, targetH, blend);
+}
+}
+for (const zone of FLAT_ZONES) {
+const d = Math.hypot(x - zone.x, z - zone.z);
+if (d < zone.r + 4.5) {
+const blend = 1 - smoothstep(zone.r * 0.65, zone.r + 4.5, d);
+h = lerp(h, zone.h, blend);
+}
+}
+const rx = getRiverCenterX(z);
+const rw = getRiverWidth(z);
+const dr = Math.abs(x - rx);
+if (dr < rw + 5.8) {
+const bank = 1 - smoothstep(rw * 0.45, rw + 5.5, dr);
+const bed = WATER_LEVEL - 1.35 + fbm(x * 0.25, z * 0.25, 2) * 0.35;
+h = lerp(h, bed, bank);
+}
+return h;
+}
+const TERRAIN_SIZE = 185;
+const TERRAIN_SEGS = 160;
+const terrainGeo = new THREE.PlaneGeometry(TERRAIN_SIZE, TERRAIN_SIZE, TERRAIN_SEGS, TERRAIN_SEGS);
+terrainGeo.rotateX(-Math.PI / 2);
+const tPos = terrainGeo.attributes.position;
+const tColors = new Float32Array(tPos.count * 3);
+const cGrass = new THREE.Color(0x5d7a3a);
+const cGrassDark = new THREE.Color(0x3f5b2c);
+const cDirt = new THREE.Color(0x9a7d56);
+const cMud = new THREE.Color(0x63553e);
+const cRiverBed = new THREE.Color(0x7c745c);
+const cHill = new THREE.Color(0x466335);
+const tmpCol = new THREE.Color();
+for (let i = 0; i < tPos.count; i++) {
+const x = tPos.getX(i);
+const z = tPos.getZ(i);
+const y = getTerrainHeight(x, z);
+tPos.setY(i, y);
+const n = fbm(x * 0.09 + 3, z * 0.09 - 5, 3);
+tmpCol.copy(cGrass).lerp(cGrassDark, smoothstep(0.32, 0.72, n));
+const hillF = smoothstep(5.5, 16, y);
+tmpCol.lerp(cHill, hillF * 0.55);
+const dr = Math.abs(x - getRiverCenterX(z));
+const rw = getRiverWidth(z);
+if (y < WATER_LEVEL + 0.85 && dr < rw + 3.5) {
+const bankF = 1 - smoothstep(WATER_LEVEL - 0.15, WATER_LEVEL + 0.85, y);
+tmpCol.lerp(cRiverBed, bankF * 0.88);
+}
+const dPath = Math.abs(z - getPathCenterZ(x));
+if (dPath < 2.25 && dr > rw * 0.85 && Math.abs(x) < 42) {
+const pf = 1 - smoothstep(0.95, 2.25, dPath);
+tmpCol.lerp(cDirt, pf * 0.92);
+}
+for (const zf of FLAT_ZONES) {
+const dz = Math.hypot(x - zf.x, z - zf.z);
+if (dz < zf.r * 0.85 && zf.r >= 5.0) {
+tmpCol.lerp(cDirt, (1 - smoothstep(zf.r * 0.3, zf.r * 0.85, dz)) * 0.42);
+}
+}
+for (const p of PADDY_TERRACES) {
+if (x > p.xMin + 0.6 && x < p.xMax - 0.6 && z > p.zMin + 0.6 && z < p.zMax - 0.6) {
+tmpCol.lerp(cMud, 0.75);
+}
+}
+tColors[i * 3] = tmpCol.r;
+tColors[i * 3 + 1] = tmpCol.g;
+tColors[i * 3 + 2] = tmpCol.b;
+}
+terrainGeo.setAttribute('color', new THREE.BufferAttribute(tColors, 3));
+terrainGeo.computeVertexNormals();
+const terrainMat = new THREE.MeshStandardMaterial({
+vertexColors: true,
+map: groundDetailTex,
+roughness: 0.95,
+metalness: 0.0
+});
+const terrain = new THREE.Mesh(terrainGeo, terrainMat);
+terrain.receiveShadow = true;
+scene.add(terrain);
+const mountainGeo = new THREE.CylinderGeometry(148, 225, 58, 96, 8, true);
+const mPos = mountainGeo.attributes.position;
+const mColors = new Float32Array(mPos.count * 3);
+const cMtnBase = new THREE.Color(0x3a523e);
+const cMtnPeak = new THREE.Color(0x526b62);
+for (let i = 0; i < mPos.count; i++) {
+const vx = mPos.getX(i), vy = mPos.getY(i), vz = mPos.getZ(i);
+const ang = Math.atan2(vz, vx);
+const t = (vy + 29) / 58; // 0 bawah, 1 puncak
+const ridge =
+Math.sin(ang * 5.0 + 0.8) * 0.35 +
+Math.sin(ang * 11.0 - 0.4) * 0.22 +
+fbm(Math.cos(ang) * 3.5 + 10, Math.sin(ang) * 3.5 + 10, 4) * 0.9;
+const newY = t > 0.05 ? -4 + t * (28 + ridge * 36) : -6;
+const radialPush = 1 + (1 - t) * 0.05;
+mPos.setXYZ(i, vx * radialPush, newY, vz * radialPush);
+tmpCol.copy(cMtnBase).lerp(cMtnPeak, smoothstep(0.25, 0.95, t));
+mColors[i * 3] = tmpCol.r;
+mColors[i * 3 + 1] = tmpCol.g;
+mColors[i * 3 + 2] = tmpCol.b;
+}
+mountainGeo.setAttribute('color', new THREE.BufferAttribute(mColors, 3));
+mountainGeo.computeVertexNormals();
+const mountainMat = new THREE.MeshStandardMaterial({
+vertexColors: true,
+roughness: 0.98,
+side: THREE.BackSide
+});
+const mountains = new THREE.Mesh(mountainGeo, mountainMat);
+scene.add(mountains);
+const waterUniforms = {
+uTime: { value: 0 },
+uSunDir: { value: new THREE.Vector3(0.6, 0.35, -0.6).normalize() },
+uSunColor: { value: new THREE.Color(0xffd08c) },
+uShallowColor: { value: new THREE.Color(0x3f8f82) },
+uDeepColor: { value: new THREE.Color(0x1b474d) },
+uSkyColor: { value: new THREE.Color(0xf0c999) },
+uFogColor: { value: new THREE.Color(0xd8c3a3) },
+uFogDensity: { value: 0.0046 }
+};
+const waterMat = new THREE.ShaderMaterial({
+uniforms: waterUniforms,
+transparent: true,
+vertexShader: `
+uniform float uTime;
+varying vec3 vWorldPos;
+varying vec2 vUv;
+void main() {
+vUv = uv;
+vec3 p = position;
+vec4 wp = modelMatrix * vec4(p, 1.0);
+float w = sin(wp.x * 1.4 + uTime * 2.1) * 0.03 + cos(wp.z * 1.1 + uTime * 1.7) * 0.025;
+wp.y += w;
+vWorldPos = wp.xyz;
+gl_Position = projectionMatrix * viewMatrix * wp;
+}
+`,
+fragmentShader: `
+uniform float uTime;
+uniform vec3 uSunDir;
+uniform vec3 uSunColor;
+uniform vec3 uShallowColor;
+uniform vec3 uDeepColor;
+uniform vec3 uSkyColor;
+uniform vec3 uFogColor;
+uniform float uFogDensity;
+varying vec3 vWorldPos;
+varying vec2 vUv;
+float wave(vec2 p) {
+float w1 = sin(p.x * 1.9 + uTime * 1.7 + sin(p.y * 1.3 + uTime * 0.9));
+float w2 = cos(p.y * 2.4 - uTime * 2.1 + cos(p.x * 1.6 - uTime * 1.2));
+float w3 = sin((p.x + p.y) * 3.1 + uTime * 2.7) * 0.5;
+return (w1 + w2 + w3) * 0.35;
+}
+void main() {
+vec2 p = vWorldPos.xz;
+float e = 0.09;
+float h = wave(p);
+float hx = wave(p + vec2(e, 0.0));
+float hz = wave(p + vec2(0.0, e));
+vec3 normal = normalize(vec3((h - hx) * 1.4, 1.0, (h - hz) * 1.4));
+vec3 viewDir = normalize(cameraPosition - vWorldPos);
+float fresnel = pow(1.0 - max(dot(viewDir, normal), 0.0), 3.2);
+fresnel = clamp(fresnel * 0.85 + 0.12, 0.0, 1.0);
+vec3 waterBase = mix(uDeepColor, uShallowColor, 0.45 + h * 0.25);
+vec3 color = mix(waterBase, uSkyColor, fresnel * 0.72);
+vec3 halfVec = normalize(uSunDir + viewDir);
+float spec = pow(max(dot(normal, halfVec), 0.0), 96.0);
+color += uSunColor * spec * 1.45;
+float sparkle = smoothstep(0.62, 0.95, h);
+color += uSunColor * sparkle * 0.14;
+float dist = length(cameraPosition - vWorldPos);
+float fogFactor = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
+color = mix(color, uFogColor, clamp(fogFactor, 0.0, 1.0));
+gl_FragColor = vec4(color, mix(0.76, 0.93, fresnel));
+}
+`
+});
+const riverGeo = new THREE.PlaneGeometry(180, 180, 48, 48);
+riverGeo.rotateX(-Math.PI / 2);
+const riverMesh = new THREE.Mesh(riverGeo, waterMat);
+riverMesh.position.y = WATER_LEVEL;
+scene.add(riverMesh);
+for (const p of PADDY_TERRACES) {
+const pw = p.xMax - p.xMin - 0.8;
+const pd = p.zMax - p.zMin - 0.8;
+const pWater = new THREE.Mesh(new THREE.PlaneGeometry(pw, pd), waterMat);
+pWater.rotation.x = -Math.PI / 2;
+pWater.position.set((p.xMin + p.xMax) * 0.5, p.h - 0.03, (p.zMin + p.zMax) * 0.5);
+scene.add(pWater);
+}
+const roofMat = new THREE.MeshStandardMaterial({
+map: roofTex.map,
+bumpMap: roofTex.bumpMap,
+bumpScale: 0.12,
+roughness: 0.72,
+metalness: 0.04
+});
+const woodMat = new THREE.MeshStandardMaterial({
+map: woodTex.map,
+bumpMap: woodTex.bumpMap,
+bumpScale: 0.06,
+roughness: 0.84
+});
+const darkWoodMat = new THREE.MeshStandardMaterial({
+map: darkWoodTex.map,
+bumpMap: darkWoodTex.bumpMap,
+bumpScale: 0.06,
+roughness: 0.82
+});
+const plasterMat = new THREE.MeshStandardMaterial({
+map: plasterTex.map,
+bumpMap: plasterTex.bumpMap,
+bumpScale: 0.04,
+roughness: 0.92
+});
+const stoneMat = new THREE.MeshStandardMaterial({
+map: stoneTex.map,
+bumpMap: stoneTex.bumpMap,
+bumpScale: 0.15,
+roughness: 0.9
+});
+const bambooWallMat = new THREE.MeshStandardMaterial({
+map: bambooTex,
+roughness: 0.9
+});
+const windowGlassMat = new THREE.MeshStandardMaterial({
+color: 0x3b4952,
+emissive: 0xffb156,
+emissiveIntensity: 0.85,
+roughness: 0.18,
+metalness: 0.45
+});
+const lanternGlassMat = new THREE.MeshStandardMaterial({
+color: 0xfff0c8,
+emissive: 0xffb44c,
+emissiveIntensity: 1.6,
+roughness: 0.2
+});
+const villageLights = []; // lampu lentera untuk flicker & pengaturan waktu
+const chimneySources = []; // lokasi cerobong asap dapur
+function createLantern(addLight = true) {
+const g = new THREE.Group();
+const cap = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.14, 6), darkWoodMat);
+cap.position.y = 0.16;
+const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.24, 6), lanternGlassMat);
+const base = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.14, 0.06, 6), darkWoodMat);
+base.position.y = -0.14;
+g.add(cap, glass, base);
+if (addLight) {
+const pt = new THREE.PointLight(0xffb45a, 6.5, 16, 1.8);
+pt.position.set(0, -0.05, 0);
+g.add(pt);
+villageLights.push(pt);
+}
+return g;
+}
+function createGableRoof(width, depth, height, overhang = 0.85) {
+const g = new THREE.Group();
+const rw = width + overhang * 2;
+const rd = depth + overhang * 2;
+const slopeLen = Math.hypot(rd * 0.5, height);
+const angle = Math.atan2(height, rd * 0.5);
+const panelGeo = new THREE.BoxGeometry(rw, 0.16, slopeLen);
+const front = new THREE.Mesh(panelGeo, roofMat);
+front.position.set(0, height * 0.5, rd * 0.25);
+front.rotation.x = angle;
+front.castShadow = true;
+front.receiveShadow = true;
+const back = new THREE.Mesh(panelGeo, roofMat);
+back.position.set(0, height * 0.5, -rd * 0.25);
+back.rotation.x = -angle;
+back.castShadow = true;
+back.receiveShadow = true;
+const triShape = new THREE.Shape();
+triShape.moveTo(-depth * 0.5, 0);
+triShape.lineTo(depth * 0.5, 0);
+triShape.lineTo(0, height - 0.08);
+triShape.closePath();
+const triGeo = new THREE.ExtrudeGeometry(triShape, { depth: 0.18, bevelEnabled: false });
+triGeo.rotateY(Math.PI / 2);
+const gL = new THREE.Mesh(triGeo, bambooWallMat);
+gL.position.set(-width * 0.5 - 0.02, 0, 0);
+gL.castShadow = true;
+const gR = new THREE.Mesh(triGeo, bambooWallMat);
+gR.position.set(width * 0.5 - 0.16, 0, 0);
+gR.castShadow = true;
+const ridge = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, rw + 0.15, 8), darkWoodMat);
+ridge.rotation.z = Math.PI / 2;
+ridge.position.set(0, height + 0.05, 0);
+ridge.castShadow = true;
+g.add(front, back, gL, gR, ridge);
+return g;
+}
+function createVillageHouse(opts = {}) {
+const {
+w = 7.4,
+d = 5.4,
+wallH = 3.0,
+roofH = 2.6,
+hasChimney = false,
+useBambooUpper = false
+} = opts;
+const house = new THREE.Group();
+const foundH = 0.85;
+const found = new THREE.Mesh(new THREE.BoxGeometry(w + 0.5, foundH, d + 2.1), stoneMat);
+found.position.set(0, foundH * 0.5 - 0.25, 0.75);
+found.castShadow = true;
+found.receiveShadow = true;
+house.add(found);
+const floorY = foundH - 0.25;
+const lowerH = wallH * (useBambooUpper ? 0.52 : 1.0);
+const body = new THREE.Mesh(new THREE.BoxGeometry(w, lowerH, d), plasterMat);
+body.position.set(0, floorY + lowerH * 0.5, 0);
+body.castShadow = true;
+body.receiveShadow = true;
+house.add(body);
+if (useBambooUpper) {
+const upH = wallH - lowerH;
+const upper = new THREE.Mesh(new THREE.BoxGeometry(w - 0.06, upH, d - 0.06), bambooWallMat);
+upper.position.set(0, floorY + lowerH + upH * 0.5, 0);
+upper.castShadow = true;
+house.add(upper);
+}
+const colPositions = [
+[-w * 0.5, -d * 0.5], [w * 0.5, -d * 0.5],
+[-w * 0.5, d * 0.5], [w * 0.5, d * 0.5],
+[0, d * 0.5]
+];
+for (const [cx, cz] of colPositions) {
+const col = new THREE.Mesh(new THREE.BoxGeometry(0.22, wallH + 0.1, 0.22), darkWoodMat);
+col.position.set(cx, floorY + wallH * 0.5, cz);
+col.castShadow = true;
+house.add(col);
+}
+const porchD = 1.85;
+const porchFloor = new THREE.Mesh(new THREE.BoxGeometry(w + 0.1, 0.12, porchD), woodMat);
+porchFloor.position.set(0, floorY + 0.06, d * 0.5 + porchD * 0.5);
+porchFloor.receiveShadow = true;
+house.add(porchFloor);
+const step = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.28, 0.55), stoneMat);
+step.position.set(0, floorY * 0.5, d * 0.5 + porchD + 0.22);
+step.receiveShadow = true;
+house.add(step);
+for (let i = -1; i <= 1; i += 2) {
+const px = i * (w * 0.5 - 0.18);
+const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, wallH - 0.25, 0.18), darkWoodMat);
