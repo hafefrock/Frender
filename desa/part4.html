@@ -1,0 +1,471 @@
+fGeo.rotateX(-Math.PI / 2);
+fGeo.computeVertexNormals();
+const frond = new THREE.Mesh(fGeo, palmFrondMat);
+frond.rotation.y = fa;
+frond.rotation.z = 0.22 + (f % 2) * 0.14;
+frond.castShadow = true;
+crown.add(frond);
+}
+g.add(crown);
+palmGroups.push({ crown, phase: rng() * 6.28 });
+scene.add(g);
+}
+const palmCoords = [
+[19.5, 4.8, 10.2], [29.0, 16.0, 9.2], [11.0, -21.0, 10.8],
+[-14.5, 8.2, 8.8], [-6.5, -14.5, 9.6], [-26.5, -4.5, 10.4],
+[-3.5, 22.0, 9.4], [5.8, 13.5, 8.6], [26.0, -14.0, 10.6]
+];
+for (const [px, pz, ph] of palmCoords) createPalmTree(px, pz, ph);
+const rockGeo = new THREE.DodecahedronGeometry(0.65, 1);
+const rp = rockGeo.attributes.position;
+for (let i = 0; i < rp.count; i++) {
+const s = 0.8 + hash2(rp.getX(i) * 5, rp.getZ(i) * 5) * 0.35;
+rp.setXYZ(i, rp.getX(i) * s * 1.15, rp.getY(i) * 0.65 * s, rp.getZ(i) * s);
+}
+rockGeo.computeVertexNormals();
+const rockMat = new THREE.MeshStandardMaterial({ color: 0x76746e, roughness: 0.9, metalness: 0.05 });
+const ROCK_COUNT = 130;
+const rocks = new THREE.InstancedMesh(rockGeo, rockMat, ROCK_COUNT);
+rocks.castShadow = true;
+rocks.receiveShadow = true;
+for (let i = 0; i < ROCK_COUNT; i++) {
+const z = (rng() - 0.5) * 90;
+const side = rng() > 0.5 ? 1 : -1;
+const rx = getRiverCenterX(z) + side * (getRiverWidth(z) * (0.45 + rng() * 0.68));
+const ry = getTerrainHeight(rx, z);
+dummy.position.set(rx, ry + 0.05, z);
+dummy.rotation.set(rng() * 0.5, rng() * Math.PI * 2, rng() * 0.5);
+const sc = 0.45 + rng() * 1.35;
+dummy.scale.set(sc, sc * (0.6 + rng() * 0.5), sc);
+dummy.updateMatrix();
+rocks.setMatrixAt(i, dummy.matrix);
+const tint = 0.72 + rng() * 0.45;
+rocks.setColorAt(i, new THREE.Color(tint * 0.98, tint, tint * 0.94));
+}
+rocks.instanceMatrix.needsUpdate = true;
+rocks.instanceColor.needsUpdate = true;
+scene.add(rocks);
+function createCrossGrassGeo(w = 0.14, h = 0.65) {
+const g1 = new THREE.PlaneGeometry(w, h, 1, 2);
+g1.translate(0, h * 0.5, 0);
+const p1 = g1.attributes.position;
+for (let i = 0; i < p1.count; i++) {
+if (p1.getY(i) > h * 0.8) p1.setX(i, p1.getX(i) * 0.15);
+}
+const g2 = g1.clone();
+g2.rotateY(Math.PI / 2);
+const pos = new Float32Array(p1.array.length * 2);
+pos.set(p1.array, 0);
+pos.set(g2.attributes.position.array, p1.array.length);
+const uvs = new Float32Array(g1.attributes.uv.array.length * 2);
+uvs.set(g1.attributes.uv.array, 0);
+uvs.set(g2.attributes.uv.array, g1.attributes.uv.array.length);
+const idx1 = g1.index.array;
+const idx = new Uint16Array(idx1.length * 2);
+idx.set(idx1, 0);
+for (let i = 0; i < idx1.length; i++) idx[idx1.length + i] = idx1[i] + p1.count;
+const merged = new THREE.BufferGeometry();
+merged.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+merged.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+merged.setIndex(new THREE.BufferAttribute(idx, 1));
+merged.computeVertexNormals();
+return merged;
+}
+const grassMat = new THREE.MeshStandardMaterial({
+color: 0xffffff,
+roughness: 0.92,
+side: THREE.DoubleSide
+});
+grassMat.onBeforeCompile = (shader) => {
+shader.uniforms.uTime = windUniforms.uTime;
+shader.vertexShader = 'uniform float uTime;\n' + shader.vertexShader;
+shader.vertexShader = shader.vertexShader.replace(
+'#include <begin_vertex>',
+`
+#include <begin_vertex>
+vec4 wpg = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+float w = sin(uTime * 2.1 + wpg.x * 0.35 + wpg.z * 0.28) * 0.16 * uv.y;
+transformed.x += w;
+`
+);
+};
+const grassGeo = createCrossGrassGeo(0.24, 0.72);
+const GRASS_MAX = 3600;
+const grassMesh = new THREE.InstancedMesh(grassGeo, grassMat, GRASS_MAX);
+let gIdx = 0;
+for (let i = 0; i < GRASS_MAX * 2 && gIdx < GRASS_MAX; i++) {
+const gx = (rng() - 0.5) * 92;
+const gz = (rng() - 0.5) * 92;
+const gy = getTerrainHeight(gx, gz);
+if (gy < WATER_LEVEL + 0.15) continue;
+if (Math.abs(gz - getPathCenterZ(gx)) < 1.9 && Math.abs(gx) < 40) continue;
+let inPaddy = false;
+for (const p of PADDY_TERRACES) {
+if (gx > p.xMin + 0.4 && gx < p.xMax - 0.4 && gz > p.zMin + 0.4 && gz < p.zMax - 0.4) { inPaddy = true; break; }
+}
+if (inPaddy) continue;
+dummy.position.set(gx, gy - 0.05, gz);
+dummy.rotation.set(0, rng() * Math.PI * 2, 0);
+const gs = 0.65 + rng() * 0.9;
+dummy.scale.set(gs, gs * (0.7 + rng() * 0.6), gs);
+dummy.updateMatrix();
+grassMesh.setMatrixAt(gIdx, dummy.matrix);
+const gc = new THREE.Color().setHSL(0.22 + (rng() - 0.5) * 0.05, 0.38 + rng() * 0.15, 0.28 + rng() * 0.12);
+grassMesh.setColorAt(gIdx, gc);
+gIdx++;
+}
+grassMesh.count = gIdx;
+grassMesh.instanceMatrix.needsUpdate = true;
+grassMesh.instanceColor.needsUpdate = true;
+scene.add(grassMesh);
+const paddyGeo = createCrossGrassGeo(0.28, 0.88);
+const paddyMats = [];
+const paddyCols = [];
+for (const p of PADDY_TERRACES) {
+for (let x = p.xMin + 1.2; x < p.xMax - 1.0; x += 1.05) {
+for (let z = p.zMin + 1.2; z < p.zMax - 1.0; z += 1.05) {
+dummy.position.set(x + (rng() - 0.5) * 0.18, p.h - 0.08, z + (rng() - 0.5) * 0.18);
+dummy.rotation.set(0, rng() * Math.PI, 0);
+const s = 0.88 + rng() * 0.28;
+dummy.scale.set(s, s, s);
+dummy.updateMatrix();
+paddyMats.push(dummy.matrix.clone());
+paddyCols.push(new THREE.Color().setHSL(0.20 + rng() * 0.04, 0.56, 0.34 + rng() * 0.09));
+}
+}
+}
+const paddyInst = new THREE.InstancedMesh(paddyGeo, grassMat, paddyMats.length);
+for (let i = 0; i < paddyMats.length; i++) {
+paddyInst.setMatrixAt(i, paddyMats[i]);
+paddyInst.setColorAt(i, paddyCols[i]);
+}
+paddyInst.instanceMatrix.needsUpdate = true;
+paddyInst.instanceColor.needsUpdate = true;
+scene.add(paddyInst);
+const flowerGeo = new THREE.DodecahedronGeometry(0.11, 0);
+const flowerMat = new THREE.MeshStandardMaterial({ roughness: 0.7 });
+const FLOWER_COUNT = 220;
+const flowers = new THREE.InstancedMesh(flowerGeo, flowerMat, FLOWER_COUNT);
+const fColors = [0xf2d16b, 0xf7f1e1, 0xe8997c, 0xd4a5e8];
+let fi = 0;
+for (let i = 0; i < 600 && fi < FLOWER_COUNT; i++) {
+const x = (rng() - 0.5) * 58;
+const z = (rng() - 0.5) * 52;
+const y = getTerrainHeight(x, z);
+if (y < WATER_LEVEL + 0.5 || Math.abs(z - getPathCenterZ(x)) < 1.8) continue;
+dummy.position.set(x, y + 0.32, z);
+dummy.scale.setScalar(0.8 + rng() * 0.7);
+dummy.updateMatrix();
+flowers.setMatrixAt(fi, dummy.matrix);
+flowers.setColorAt(fi, new THREE.Color(fColors[Math.floor(rng() * fColors.length)]));
+fi++;
+}
+flowers.count = fi;
+flowers.instanceMatrix.needsUpdate = true;
+flowers.instanceColor.needsUpdate = true;
+scene.add(flowers);
+const sky = new Sky();
+sky.scale.setScalar(480);
+scene.add(sky);
+const skyUniforms = sky.material.uniforms;
+skyUniforms['turbidity'].value = 8;
+skyUniforms['rayleigh'].value = 2.6;
+skyUniforms['mieCoefficient'].value = 0.006;
+skyUniforms['mieDirectionalG'].value = 0.82;
+const sunLight = new THREE.DirectionalLight(0xffcf88, 2.8);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(1024, 1024);
+sunLight.shadow.camera.left = -52;
+sunLight.shadow.camera.right = 52;
+sunLight.shadow.camera.top = 52;
+sunLight.shadow.camera.bottom = -52;
+sunLight.shadow.camera.near = 5;
+sunLight.shadow.camera.far = 210;
+sunLight.shadow.bias = -0.00045;
+sunLight.shadow.normalBias = 0.03;
+scene.add(sunLight);
+const hemiLight = new THREE.HemisphereLight(0xf7cfa0, 0x3b4d2b, 0.78);
+scene.add(hemiLight);
+const clouds = [];
+const cloudMat = new THREE.MeshBasicMaterial({
+color: 0xffe8cc,
+transparent: true,
+opacity: 0.48,
+depthWrite: false
+});
+for (let i = 0; i < 16; i++) {
+const cg = new THREE.Group();
+const puffs = 3 + Math.floor(rng() * 3);
+for (let p = 0; p < puffs; p++) {
+const s = 6 + rng() * 8;
+const m = new THREE.Mesh(new THREE.SphereGeometry(s, 10, 8), cloudMat);
+m.position.set((p - 1.5) * 6.5, (rng() - 0.5) * 2.2, (rng() - 0.5) * 4);
+m.scale.y = 0.34;
+cg.add(m);
+}
+cg.position.set((rng() - 0.5) * 260, 48 + rng() * 20, (rng() - 0.5) * 240);
+clouds.push({ g: cg, speed: 0.8 + rng() * 1.1 });
+scene.add(cg);
+}
+const birds = [];
+const birdMat = new THREE.MeshBasicMaterial({ color: 0x26231e, side: THREE.DoubleSide });
+for (let i = 0; i < 7; i++) {
+const bg = new THREE.Group();
+const wingGeo = new THREE.PlaneGeometry(0.95, 0.24);
+wingGeo.translate(0.475, 0, 0);
+const wR = new THREE.Mesh(wingGeo, birdMat);
+wR.rotation.x = Math.PI / 2;
+const wL = wR.clone();
+wL.scale.x = -1;
+bg.add(wL, wR);
+birds.push({
+g: bg, wL, wR,
+radius: 18 + rng() * 26,
+height: 17 + rng() * 12,
+speed: 0.16 + rng() * 0.1,
+angle: rng() * Math.PI * 2,
+phase: rng() * Math.PI * 2
+});
+scene.add(bg);
+}
+const smokeParticles = [];
+for (const src of chimneySources) {
+for (let i = 0; i < 16; i++) {
+const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+map: smokeTex,
+color: 0xe8e2d8,
+transparent: true,
+opacity: 0.28,
+depthWrite: false
+}));
+const worldPos = src.local.clone().applyMatrix4(src.house.matrixWorld);
+smokeParticles.push({
+sprite: sp, src,
+age: rng() * 7,
+life: 6 + rng() * 2.5,
+driftX: 0.45 + rng() * 0.2,
+driftZ: (rng() - 0.5) * 0.25
+});
+scene.add(sp);
+}
+}
+const FIREFLY_COUNT = 120;
+const ffGeo = new THREE.BufferGeometry();
+const ffPos = new Float32Array(FIREFLY_COUNT * 3);
+const ffPhase = new Float32Array(FIREFLY_COUNT);
+for (let i = 0; i < FIREFLY_COUNT; i++) {
+const fx = (rng() - 0.5) * 56;
+const fz = (rng() - 0.5) * 52;
+ffPos[i * 3] = fx;
+ffPos[i * 3 + 1] = getTerrainHeight(fx, fz) + 0.8 + rng() * 3.8;
+ffPos[i * 3 + 2] = fz;
+ffPhase[i] = rng() * Math.PI * 2;
+}
+ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
+const ffMat = new THREE.PointsMaterial({
+map: glowTex,
+color: 0xffe484,
+size: 0.45,
+transparent: true,
+opacity: 0.35,
+blending: THREE.AdditiveBlending,
+depthWrite: false
+});
+const fireflies = new THREE.Points(ffGeo, ffMat);
+scene.add(fireflies);
+const starGeo = new THREE.BufferGeometry();
+const starCount = 700;
+const starPos = new Float32Array(starCount * 3);
+for (let i = 0; i < starCount; i++) {
+const th = rng() * Math.PI * 2;
+const ph = Math.acos(0.15 + rng() * 0.85);
+const r = 340;
+starPos[i * 3] = r * Math.sin(ph) * Math.cos(th);
+starPos[i * 3 + 1] = r * Math.cos(ph);
+starPos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
+}
+starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+const starMat = new THREE.PointsMaterial({ color: 0xeaf1ff, size: 1.4, transparent: true, opacity: 0.0, depthWrite: false });
+const stars = new THREE.Points(starGeo, starMat);
+scene.add(stars);
+const TIME_PRESETS = {
+pagi: {
+elevation: 18, azimuth: 105,
+turbidity: 6.5, rayleigh: 2.2,
+sunColor: 0xffe1b8, sunInt: 2.4,
+hemiSky: 0xdbeeff, hemiGround: 0x3b4d2e, hemiInt: 0.92,
+fogColor: 0xdce4e6, fogDensity: 0.0072,
+exposure: 1.02,
+waterShallow: 0x3f8f82, waterDeep: 0x1e4c54, skyTint: 0xdde9f2,
+cloudColor: 0xfff5e8, cloudOp: 0.56,
+lanternInt: 1.2, windowEm: 0.15, starOp: 0, ffSize: 0.28, ffOp: 0.28
+},
+siang: {
+elevation: 54, azimuth: 155,
+turbidity: 3.5, rayleigh: 1.35,
+sunColor: 0xfff7e8, sunInt: 3.2,
+hemiSky: 0xaed4ff, hemiGround: 0x4b6136, hemiInt: 1.05,
+fogColor: 0xc8dcf0, fogDensity: 0.0034,
+exposure: 0.96,
+waterShallow: 0x34968c, waterDeep: 0x174859, skyTint: 0xbfe0ff,
+cloudColor: 0xffffff, cloudOp: 0.62,
+lanternInt: 0.0, windowEm: 0.02, starOp: 0, ffSize: 0.15, ffOp: 0.0
+},
+sore: {
+elevation: 11.5, azimuth: -112,
+turbidity: 9.5, rayleigh: 3.1,
+sunColor: 0xffba6b, sunInt: 2.95,
+hemiSky: 0xf7c38f, hemiGround: 0x3b4728, hemiInt: 0.72,
+fogColor: 0xd9b38c, fogDensity: 0.0049,
+exposure: 1.08,
+waterShallow: 0x387872, waterDeep: 0x1a3942, skyTint: 0xf7b980,
+cloudColor: 0xffd2a1, cloudOp: 0.54,
+lanternInt: 6.8, windowEm: 0.95, starOp: 0.05, ffSize: 0.42, ffOp: 0.42
+},
+malam: {
+elevation: -4, azimuth: -120,
+turbidity: 14, rayleigh: 0.5,
+sunColor: 0x7ca2e8, sunInt: 0.55,
+hemiSky: 0x223254, hemiGround: 0x0e1612, hemiInt: 0.46,
+fogColor: 0x0e1624, fogDensity: 0.0062,
+exposure: 0.92,
+waterShallow: 0x102736, waterDeep: 0x07131e, skyTint: 0x1d2d4a,
+cloudColor: 0x243044, cloudOp: 0.25,
+lanternInt: 14.0, windowEm: 1.65, starOp: 0.92, ffSize: 0.58, ffOp: 0.95
+}
+};
+let baseLanternIntensity = 6.8;
+const sunVec = new THREE.Vector3();
+function applyTimePreset(key) {
+const p = TIME_PRESETS[key];
+const phi = THREE.MathUtils.degToRad(90 - p.elevation);
+const theta = THREE.MathUtils.degToRad(p.azimuth);
+sunVec.setFromSphericalCoords(1, phi, theta);
+skyUniforms['turbidity'].value = p.turbidity;
+skyUniforms['rayleigh'].value = p.rayleigh;
+skyUniforms['sunPosition'].value.copy(sunVec);
+sunLight.position.copy(sunVec).multiplyScalar(85);
+if (key === 'malam') {
+sunLight.position.set(-40, 58, 45);
+}
+sunLight.color.setHex(p.sunColor);
+sunLight.intensity = p.sunInt;
+hemiLight.color.setHex(p.hemiSky);
+hemiLight.groundColor.setHex(p.hemiGround);
+hemiLight.intensity = p.hemiInt;
+scene.fog.color.setHex(p.fogColor);
+scene.fog.density = p.fogDensity;
+renderer.toneMappingExposure = p.exposure;
+waterUniforms.uSunDir.value.copy(sunLight.position).normalize();
+waterUniforms.uSunColor.value.setHex(p.sunColor);
+waterUniforms.uShallowColor.value.setHex(p.waterShallow);
+waterUniforms.uDeepColor.value.setHex(p.waterDeep);
+waterUniforms.uSkyColor.value.setHex(p.skyTint);
+waterUniforms.uFogColor.value.setHex(p.fogColor);
+waterUniforms.uFogDensity.value = p.fogDensity;
+cloudMat.color.setHex(p.cloudColor);
+cloudMat.opacity = p.cloudOp;
+baseLanternIntensity = p.lanternInt;
+for (const l of villageLights) l.intensity = baseLanternIntensity;
+windowGlassMat.emissiveIntensity = p.windowEm;
+lanternGlassMat.emissiveIntensity = p.lanternInt > 0.5 ? 1.8 : 0.15;
+starMat.opacity = p.starOp;
+ffMat.size = p.ffSize;
+ffMat.opacity = p.ffOp;
+}
+const CAM_PRESETS = {
+utama:    { pos: [27, 13.5, 36], target: [-2, 3.0, 0] },
+jembatan: { pos: [7.5, 6.2, 16.5], target: [-1.5, 3.0, 5.2] },
+sawah:    { pos: [-16, 8.2, 32], target: [-24, 3.0, 14] },
+desa:     { pos: [26.5, 6.8, 3.5], target: [13, 3.6, -2.5] },
+udara:    { pos: [0, 42, 48], target: [-2, 2.0, -2] },
+};
+const FPS = 24;
+const DURATION = parseFloat(new URLSearchParams(location.search).get('dur')) || 60;
+window.FPS = FPS;
+window.DURATION = DURATION;
+const SHOTS = [
+{ time: 'pagi',  cam: 'udara',    dir: 1 },
+{ time: 'pagi',  cam: 'jembatan', dir: -1 },
+{ time: 'siang', cam: 'sawah',    dir: 1 },
+{ time: 'sore',  cam: 'desa',     dir: -1 },
+{ time: 'sore',  cam: 'utama',    dir: 1 },
+{ time: 'malam', cam: 'jembatan', dir: 1 }
+];
+const SHOT_LEN = DURATION / SHOTS.length;
+const yAxis = new THREE.Vector3(0, 1, 0);
+const tgt = new THREE.Vector3();
+const off = new THREE.Vector3();
+const tmpVec = new THREE.Vector3();
+let curShot = -1;
+let lastT = -1;
+function step(elapsed, dt) {
+waterUniforms.uTime.value = elapsed;
+windUniforms.uTime.value = elapsed;
+for (const p of palmGroups) {
+p.crown.rotation.z = Math.sin(elapsed * 0.9 + p.phase) * 0.045;
+p.crown.rotation.x = Math.cos(elapsed * 0.7 + p.phase) * 0.03;
+}
+for (const c of clouds) {
+c.g.position.x += c.speed * dt;
+if (c.g.position.x > 140) c.g.position.x = -140;
+}
+for (const b of birds) {
+b.angle += b.speed * dt;
+const bx = Math.cos(b.angle) * b.radius;
+const bz = Math.sin(b.angle) * b.radius;
+const by = b.height + Math.sin(elapsed * 0.8 + b.phase) * 1.4;
+b.g.position.set(bx, by, bz);
+b.g.rotation.y = -b.angle;
+const flap = Math.sin(elapsed * 7.5 + b.phase) * 0.48;
+b.wR.rotation.z = flap;
+b.wL.rotation.z = -flap;
+}
+for (const s of smokeParticles) {
+s.age += dt;
+if (s.age > s.life) s.age = 0;
+const t = s.age / s.life;
+tmpVec.copy(s.src.local).applyMatrix4(s.src.house.matrixWorld);
+s.sprite.position.set(
+tmpVec.x + s.driftX * s.age + Math.sin(elapsed + t * 4) * 0.25,
+tmpVec.y + s.age * 0.95,
+tmpVec.z + s.driftZ * s.age
+);
+const sc = 0.65 + t * 2.6;
+s.sprite.scale.set(sc, sc, 1);
+s.sprite.material.opacity = Math.sin(t * Math.PI) * 0.28;
+}
+const fpa = ffGeo.attributes.position.array;
+for (let i = 0; i < FIREFLY_COUNT; i++) {
+fpa[i * 3 + 1] += Math.sin(elapsed * 1.6 + ffPhase[i]) * dt * 0.25;
+fpa[i * 3] += Math.cos(elapsed * 0.9 + ffPhase[i] * 1.3) * dt * 0.14;
+}
+ffGeo.attributes.position.needsUpdate = true;
+if (baseLanternIntensity > 0.5) {
+for (let i = 0; i < villageLights.length; i++) {
+villageLights[i].intensity = baseLanternIntensity * (0.93 + Math.sin(elapsed * 6.5 + i * 2.1) * 0.07);
+}
+}
+}
+window.renderFrame = function (t) {
+const dt = lastT < 0 ? 0 : Math.min(t - lastT, 0.05);
+lastT = t;
+const si = Math.min(Math.floor(t / SHOT_LEN), SHOTS.length - 1);
+if (si !== curShot) { curShot = si; applyTimePreset(SHOTS[si].time); }
+const sh = SHOTS[si];
+const p = CAM_PRESETS[sh.cam];
+let u = Math.min(1, Math.max(0, (t - si * SHOT_LEN) / SHOT_LEN));
+u = u * u * (3 - 2 * u);
+tgt.set(p.target[0], p.target[1], p.target[2]);
+off.set(p.pos[0] - p.target[0], p.pos[1] - p.target[1], p.pos[2] - p.target[2]);
+off.applyAxisAngle(yAxis, sh.dir * (u - 0.5) * 0.5).multiplyScalar(1.06 - 0.16 * u);
+camera.position.copy(tgt).add(off);
+const minCamY = getTerrainHeight(camera.position.x, camera.position.z) + 1.1;
+if (camera.position.y < minCamY) camera.position.y = minCamY;
+camera.lookAt(tgt);
+step(t, dt);
+renderer.render(scene, camera);
+};
+applyTimePreset('pagi');
+window.__ready = true;
+</script></body></html>
