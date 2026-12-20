@@ -1,0 +1,75 @@
+name: Render Desa 3D
+
+# Simpan sebagai: .github/workflows/render-desa.yml
+on:
+  push:
+    branches: [render-desa-60s]
+    paths:
+      - 'desa/**'
+      - '.github/workflows/render-desa.yml'
+  workflow_dispatch:
+    inputs:
+      dur:
+        description: 'Durasi video (detik)'
+        default: '60'
+      narration_url:
+        description: 'URL narasi mp3 (opsional, kosongkan jika tanpa narasi)'
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      DUR: ${{ inputs.dur || '60' }}
+      NARRATION_URL: ${{ inputs.narration_url || '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Gabungkan part1-4 menjadi scene.html
+        run: |
+          for f in desa/part1.html desa/part2.html desa/part3.html desa/part4.html; do
+            cat "$f"
+            echo
+          done > desa/scene.html
+          wc -c desa/scene.html
+
+      - name: Pasang puppeteer dan ffmpeg
+        run: |
+          npm install --no-save puppeteer
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Render frame (WebGL software)
+        run: node desa/render.mjs
+
+      - name: Susun frame menjadi MP4
+        run: |
+          mkdir -p out
+          ffmpeg -y -framerate "$(cat fps.txt)" -i frames/%05d.png \
+            -c:v libx264 -pix_fmt yuv420p -crf 18 -preset medium \
+            out/video.mp4
+
+      - name: Gabungkan narasi (jika URL diisi)
+        if: ${{ env.NARRATION_URL != '' }}
+        run: |
+          curl -fL --retry 3 "$NARRATION_URL" -o out/narration.mp3
+          ffmpeg -y -i out/video.mp4 -i out/narration.mp3 \
+            -filter_complex "[1:a]apad[a]" \
+            -map 0:v:0 -map "[a]" -t "$DUR" \
+            -c:v copy -c:a aac -b:a 192k out/video-audio.mp4
+          mv out/video-audio.mp4 out/video.mp4
+
+      - name: Simpan MP4 ke Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: desa-video-${{ github.run_number }}
+          path: out/video.mp4
+          retention-days: 30
