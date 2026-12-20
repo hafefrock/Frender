@@ -1,0 +1,430 @@
+post.position.set(px, floorY + (wallH - 0.25) * 0.5, d * 0.5 + porchD - 0.15);
+post.castShadow = true;
+house.add(post);
+const rail = new THREE.Mesh(new THREE.BoxGeometry(w * 0.5 - 1.05, 0.12, 0.12), woodMat);
+rail.position.set(i * (w * 0.25 + 0.35), floorY + 0.78, d * 0.5 + porchD - 0.15);
+house.add(rail);
+}
+const pRoof = new THREE.Mesh(new THREE.BoxGeometry(w + 1.1, 0.13, porchD + 0.9), roofMat);
+pRoof.position.set(0, floorY + wallH - 0.48, d * 0.5 + porchD * 0.48);
+pRoof.rotation.x = 0.26;
+pRoof.castShadow = true;
+pRoof.receiveShadow = true;
+house.add(pRoof);
+const roof = createGableRoof(w, d, roofH, 0.95);
+roof.position.y = floorY + wallH - 0.15;
+house.add(roof);
+const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(1.18, 2.08, 0.18), darkWoodMat);
+doorFrame.position.set(0, floorY + 1.04, d * 0.5 + 0.04);
+const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.96, 1.92, 0.14), woodMat);
+doorLeaf.position.set(0, floorY + 0.98, d * 0.5 + 0.09);
+house.add(doorFrame, doorLeaf);
+function addWindow(wx, wy, wz, rotY = 0) {
+const wg = new THREE.Group();
+const frame = new THREE.Mesh(new THREE.BoxGeometry(1.22, 1.18, 0.14), darkWoodMat);
+const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.92), windowGlassMat);
+glass.position.z = 0.08;
+const barV = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.96, 0.08), darkWoodMat);
+barV.position.z = 0.09;
+const barH = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.06, 0.08), darkWoodMat);
+barH.position.z = 0.09;
+const shutL = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.06, 0.06), woodMat);
+shutL.position.set(-0.78, 0, 0.12);
+shutL.rotation.y = 0.45;
+const shutR = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.06, 0.06), woodMat);
+shutR.position.set(0.78, 0, 0.12);
+shutR.rotation.y = -0.45;
+wg.add(frame, glass, barV, barH, shutL, shutR);
+wg.position.set(wx, wy, wz);
+wg.rotation.y = rotY;
+house.add(wg);
+}
+addWindow(-w * 0.3, floorY + 1.48, d * 0.5 + 0.02, 0);
+addWindow(w * 0.3, floorY + 1.48, d * 0.5 + 0.02, 0);
+addWindow(-w * 0.5 - 0.02, floorY + 1.48, 0, -Math.PI / 2);
+addWindow(w * 0.5 + 0.02, floorY + 1.48, 0, Math.PI / 2);
+addWindow(-w * 0.25, floorY + 1.48, -d * 0.5 - 0.02, Math.PI);
+const lantern = createLantern(true);
+lantern.position.set(1.15, floorY + wallH - 0.9, d * 0.5 + porchD - 0.25);
+house.add(lantern);
+const bench = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.12, 0.48), woodMat);
+bench.position.set(-w * 0.28, floorY + 0.46, d * 0.5 + 0.85);
+bench.castShadow = true;
+const bLeg1 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.42, 0.42), darkWoodMat);
+bLeg1.position.set(-w * 0.28 - 0.58, floorY + 0.24, d * 0.5 + 0.85);
+const bLeg2 = bLeg1.clone();
+bLeg2.position.x = -w * 0.28 + 0.58;
+house.add(bench, bLeg1, bLeg2);
+if (hasChimney) {
+const chim = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.85, 0.62), stoneMat);
+chim.position.set(w * 0.32, floorY + wallH + roofH * 0.58, -d * 0.2);
+chim.castShadow = true;
+house.add(chim);
+const cap = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.14, 0.84), stoneMat);
+cap.position.set(chim.position.x, chim.position.y + 0.98, chim.position.z);
+house.add(cap);
+chimneySources.push({ house, local: new THREE.Vector3(chim.position.x, chim.position.y + 1.15, chim.position.z) });
+}
+return house;
+}
+const houseConfigs = [
+{ x: 14.5, z: -2.0, rot: -0.35, opts: { w: 7.8, d: 5.5, wallH: 3.1, roofH: 2.75, hasChimney: true, useBambooUpper: false } },
+{ x: 24.0, z: 11.5, rot: -2.55, opts: { w: 6.8, d: 5.0, wallH: 2.85, roofH: 2.5, hasChimney: false, useBambooUpper: true } },
+{ x: 15.0, z: -15.5, rot: 0.18, opts: { w: 6.4, d: 4.8, wallH: 2.8, roofH: 2.4, hasChimney: true, useBambooUpper: true } },
+{ x: -16.5, z: -1.5, rot: 1.12, opts: { w: 6.5, d: 4.9, wallH: 2.85, roofH: 2.5, hasChimney: false, useBambooUpper: false } },
+];
+for (const hc of houseConfigs) {
+const h = createVillageHouse(hc.opts);
+const y = getTerrainHeight(hc.x, hc.z);
+h.position.set(hc.x, y, hc.z);
+h.rotation.y = hc.rot;
+scene.add(h);
+}
+function createSaung() {
+const g = new THREE.Group();
+const postPos = [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]];
+for (const [px, pz] of postPos) {
+const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 3.2, 8), darkWoodMat);
+post.position.set(px, 1.4, pz);
+post.castShadow = true;
+g.add(post);
+}
+const deck = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.18, 3.7), woodMat);
+deck.position.y = 0.72;
+deck.castShadow = true;
+deck.receiveShadow = true;
+g.add(deck);
+for (const side of [0, 1, 2]) {
+const r = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.1, 0.1), woodMat);
+if (side === 0) r.position.set(0, 1.35, -1.6);
+if (side === 1) { r.rotation.y = Math.PI / 2; r.position.set(-1.6, 1.35, 0); }
+if (side === 2) { r.rotation.y = Math.PI / 2; r.position.set(1.6, 1.35, 0); }
+g.add(r);
+}
+const roof = new THREE.Mesh(new THREE.ConeGeometry(3.45, 2.0, 4), roofMat);
+roof.position.y = 3.85;
+roof.rotation.y = Math.PI / 4;
+roof.castShadow = true;
+roof.receiveShadow = true;
+g.add(roof);
+const lantern = createLantern(true);
+lantern.position.set(0, 2.58, 0);
+g.add(lantern);
+return g;
+}
+const saung = createSaung();
+saung.position.set(-10.5, getTerrainHeight(-10.5, 14.0), 14.0);
+saung.rotation.y = 0.85;
+scene.add(saung);
+function createWell() {
+const g = new THREE.Group();
+const wall = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.02, 0.95, 16, 1, false), stoneMat);
+wall.position.y = 0.45;
+wall.castShadow = true;
+const waterIn = new THREE.Mesh(new THREE.CircleGeometry(0.76, 16), new THREE.MeshStandardMaterial({ color: 0x1e4045, roughness: 0.15, metalness: 0.4 }));
+waterIn.rotation.x = -Math.PI / 2;
+waterIn.position.y = 0.93;
+for (const s of [-0.92, 0.92]) {
+const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.3, 0.14), darkWoodMat);
+post.position.set(s, 1.25, 0);
+post.castShadow = true;
+g.add(post);
+}
+const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.9, 8), woodMat);
+beam.rotation.z = Math.PI / 2;
+beam.position.set(0, 1.88, 0);
+const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.72, 6), new THREE.MeshStandardMaterial({ color: 0xa68a5d }));
+rope.position.set(0, 1.52, 0);
+const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.24, 10), woodMat);
+bucket.position.set(0, 1.15, 0);
+const roof = createGableRoof(2.2, 1.35, 0.75, 0.3);
+roof.position.y = 2.3;
+g.add(wall, waterIn, beam, rope, bucket, roof);
+return g;
+}
+const well = createWell();
+well.position.set(11.5, getTerrainHeight(11.5, 9.8), 9.8);
+well.rotation.y = 0.5;
+scene.add(well);
+function createBridge() {
+const rx = getRiverCenterX(BRIDGE_Z);
+const span = 12.8;
+const width = 2.6;
+const archH = 1.65;
+const bankH = Math.max(getTerrainHeight(rx - span * 0.52, BRIDGE_Z), getTerrainHeight(rx + span * 0.52, BRIDGE_Z));
+const g = new THREE.Group();
+g.position.set(rx, bankH - 0.15, BRIDGE_Z);
+for (const s of [-1, 1]) {
+const abut = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.4, width + 0.8), stoneMat);
+abut.position.set(s * (span * 0.5 + 0.3), -0.95, 0);
+abut.castShadow = true;
+abut.receiveShadow = true;
+g.add(abut);
+}
+const planks = 30;
+for (let i = 0; i <= planks; i++) {
+const t = i / planks - 0.5; // -0.5 .. 0.5
+const px = t * span;
+const py = Math.cos(t * Math.PI) * archH;
+const slope = -Math.sin(t * Math.PI) * Math.PI * archH / span;
+const plank = new THREE.Mesh(new THREE.BoxGeometry(span / planks * 0.88, 0.12, width), woodMat);
+plank.position.set(px, py, 0);
+plank.rotation.z = Math.atan(slope);
+plank.castShadow = true;
+plank.receiveShadow = true;
+g.add(plank);
+}
+for (const side of [-1, 1]) {
+const sz = side * (width * 0.5 - 0.08);
+const ptsBeam = [];
+const ptsRail = [];
+for (let i = 0; i <= 18; i++) {
+const t = i / 18 - 0.5;
+const x = t * (span + 0.6);
+const y = Math.cos(t * Math.PI) * archH;
+ptsBeam.push(new THREE.Vector3(x, y - 0.16, sz));
+ptsRail.push(new THREE.Vector3(x, y + 0.96, sz));
+}
+const beamMesh = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ptsBeam), 24, 0.12, 8, false), darkWoodMat);
+const railMesh = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ptsRail), 24, 0.065, 8, false), darkWoodMat);
+beamMesh.castShadow = true;
+railMesh.castShadow = true;
+g.add(beamMesh, railMesh);
+for (let i = 0; i <= 6; i++) {
+const t = i / 6 - 0.5;
+const x = t * span;
+const y = Math.cos(t * Math.PI) * archH;
+const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.12, 0.14), darkWoodMat);
+post.position.set(x, y + 0.46, sz);
+post.castShadow = true;
+g.add(post);
+if (i === 0 || i === 6) {
+const lantern = createLantern(i === 0 && side === 1);
+lantern.position.set(x, y + 1.24, sz);
+g.add(lantern);
+}
+}
+}
+scene.add(g);
+}
+createBridge();
+function createLampPost(x, z) {
+const y = getTerrainHeight(x, z);
+const g = new THREE.Group();
+g.position.set(x, y, z);
+const pole = new THREE.Mesh(new THREE.BoxGeometry(0.14, 3.2, 0.14), darkWoodMat);
+pole.position.y = 1.6;
+pole.castShadow = true;
+const arm = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.11, 0.11), darkWoodMat);
+arm.position.set(0.32, 3.05, 0);
+const lantern = createLantern(true);
+lantern.position.set(0.65, 2.75, 0);
+g.add(pole, arm, lantern);
+scene.add(g);
+}
+createLampPost(9.2, getPathCenterZ(9.2) - 2.0);
+createLampPost(19.5, getPathCenterZ(19.5) + 2.0);
+createLampPost(-12.2, getPathCenterZ(-12.2) - 2.1);
+function buildFenceLine(x1, z1, x2, z2) {
+const len = Math.hypot(x2 - x1, z2 - z1);
+const segs = Math.max(1, Math.round(len / 2.2));
+for (let i = 0; i <= segs; i++) {
+const t = i / segs;
+const x = lerp(x1, x2, t), z = lerp(z1, z2, t);
+const y = getTerrainHeight(x, z);
+const post = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.92, 0.11), darkWoodMat);
+post.position.set(x, y + 0.4, z);
+post.castShadow = true;
+scene.add(post);
+if (i < segs) {
+const nx = lerp(x1, x2, (i + 1) / segs);
+const nz = lerp(z1, z2, (i + 1) / segs);
+const ny = getTerrainHeight(nx, nz);
+const mx = (x + nx) * 0.5, my = (y + ny) * 0.5, mz = (z + nz) * 0.5;
+const d = Math.hypot(nx - x, nz - z);
+const ang = Math.atan2(nz - z, nx - x);
+for (const hOff of [0.35, 0.68]) {
+const rail = new THREE.Mesh(new THREE.BoxGeometry(d + 0.08, 0.07, 0.06), woodMat);
+rail.position.set(mx, my + hOff, mz);
+rail.rotation.y = -ang;
+rail.castShadow = true;
+scene.add(rail);
+}
+}
+}
+}
+buildFenceLine(8.0, 2.5, 19.0, 3.0);
+buildFenceLine(19.0, 3.0, 21.5, -5.0);
+buildFenceLine(-21.0, 5.0, -11.5, 4.0);
+buildFenceLine(-16.0, 9.5, -16.0, 22.0);
+const windUniforms = { uTime: { value: 0 } };
+const leafMat = new THREE.MeshStandardMaterial({
+map: leafClusterTex,
+alphaTest: 0.42,
+side: THREE.DoubleSide,
+roughness: 0.85,
+metalness: 0.0
+});
+leafMat.onBeforeCompile = (shader) => {
+shader.uniforms.uTime = windUniforms.uTime;
+shader.vertexShader = 'uniform float uTime;\n' + shader.vertexShader;
+shader.vertexShader = shader.vertexShader.replace(
+'#include <begin_vertex>',
+`
+#include <begin_vertex>
+vec4 wposLeaf = instanceMatrix * vec4(transformed, 1.0);
+float sway = sin(uTime * 1.4 + wposLeaf.x * 0.25 + wposLeaf.z * 0.2) * 0.12;
+transformed.x += sway * (uv.y);
+transformed.z += cos(uTime * 1.1 + wposLeaf.x * 0.22) * 0.08 * (uv.y);
+`
+);
+};
+const trunkMat = new THREE.MeshStandardMaterial({
+map: darkWoodTex.map,
+bumpMap: darkWoodTex.bumpMap,
+bumpScale: 0.08,
+roughness: 0.94,
+color: 0x6b5342
+});
+const leafMatrices = [];
+const leafColors = [];
+const dummy = new THREE.Object3D();
+function isClearForTree(x, z) {
+const dr = Math.abs(x - getRiverCenterX(z));
+if (dr < getRiverWidth(z) + 2.4) return false;
+if (Math.abs(z - getPathCenterZ(x)) < 3.6 && Math.abs(x) < 42) return false;
+for (const zf of FLAT_ZONES) {
+if (Math.hypot(x - zf.x, z - zf.z) < zf.r + 2.0) return false;
+}
+for (const p of PADDY_TERRACES) {
+if (x > p.xMin - 1.2 && x < p.xMax + 1.2 && z > p.zMin - 1.2 && z < p.zMax + 1.2) return false;
+}
+return true;
+}
+function addBroadleafTree(x, z, scale = 1.0) {
+const y = getTerrainHeight(x, z);
+const g = new THREE.Group();
+g.position.set(x, y - 0.15, z);
+const h = (3.4 + rng() * 1.6) * scale;
+const leanX = (rng() - 0.5) * 0.9 * scale;
+const leanZ = (rng() - 0.5) * 0.9 * scale;
+const curve = new THREE.CatmullRomCurve3([
+new THREE.Vector3(0, 0, 0),
+new THREE.Vector3(leanX * 0.4, h * 0.48, leanZ * 0.4),
+new THREE.Vector3(leanX, h, leanZ)
+]);
+const trunk = new THREE.Mesh(new THREE.TubeGeometry(curve, 8, 0.28 * scale, 7, false), trunkMat);
+trunk.castShadow = true;
+trunk.receiveShadow = true;
+g.add(trunk);
+const branchTips = [new THREE.Vector3(leanX, h, leanZ)];
+const bCount = 3 + Math.floor(rng() * 2);
+for (let b = 0; b < bCount; b++) {
+const ang = (b / bCount) * Math.PI * 2 + rng() * 0.8;
+const spread = (1.5 + rng() * 1.3) * scale;
+const bh = h + (0.9 + rng() * 1.2) * scale;
+const tip = new THREE.Vector3(leanX + Math.cos(ang) * spread, bh, leanZ + Math.sin(ang) * spread);
+const bc = new THREE.CatmullRomCurve3([
+new THREE.Vector3(leanX * 0.72, h * 0.75, leanZ * 0.72),
+tip.clone().lerp(new THREE.Vector3(leanX, h * 0.9, leanZ), 0.35),
+tip
+]);
+const branch = new THREE.Mesh(new THREE.TubeGeometry(bc, 5, 0.13 * scale, 5, false), trunkMat);
+branch.castShadow = true;
+g.add(branch);
+branchTips.push(tip);
+}
+scene.add(g);
+const palette = [0x4c7833, 0x5c8c38, 0x3e662b, 0x6b9840, 0x4b6e32];
+for (const tip of branchTips) {
+const cards = 13 + Math.floor(rng() * 5);
+for (let i = 0; i < cards; i++) {
+const r = Math.pow(rng(), 0.7) * 2.1 * scale;
+const th = rng() * Math.PI * 2;
+const ph = (rng() - 0.35) * Math.PI * 0.65;
+const lx = x + tip.x + Math.cos(th) * Math.cos(ph) * r;
+const ly = y + tip.y + Math.sin(ph) * r * 0.72 + 0.3 * scale;
+const lz = z + tip.z + Math.sin(th) * Math.cos(ph) * r;
+dummy.position.set(lx, ly, lz);
+dummy.rotation.set((rng() - 0.5) * 1.2, rng() * Math.PI * 2, (rng() - 0.5) * 1.2);
+const cs = (1.65 + rng() * 1.15) * scale;
+dummy.scale.set(cs, cs, cs);
+dummy.updateMatrix();
+leafMatrices.push(dummy.matrix.clone());
+const c = new THREE.Color(palette[Math.floor(rng() * palette.length)]);
+c.offsetHSL((rng() - 0.5) * 0.03, (rng() - 0.5) * 0.08, (rng() - 0.35) * 0.08);
+leafColors.push(c);
+}
+}
+}
+const heroTrees = [
+[8.5, -10.0, 1.25], [22.0, -7.5, 1.15], [30.5, 4.0, 1.35],
+[-7.5, -9.5, 1.3], [-24.0, 6.0, 1.15], [-10.0, 22.5, 1.2],
+[12.5, 17.5, 1.05], [3.5, -21.0, 1.4], [-22.5, -24.5, 1.35]
+];
+for (const [tx, tz, ts] of heroTrees) {
+addBroadleafTree(tx, tz, ts);
+}
+let placed = 0;
+for (let attempt = 0; attempt < 260 && placed < 34; attempt++) {
+const ang = rng() * Math.PI * 2;
+const rad = 18 + rng() * 52;
+const tx = Math.cos(ang) * rad;
+const tz = Math.sin(ang) * rad;
+if (isClearForTree(tx, tz)) {
+addBroadleafTree(tx, tz, 0.85 + rng() * 0.65);
+placed++;
+}
+}
+const leafGeo = new THREE.PlaneGeometry(1.5, 1.5);
+const leafInst = new THREE.InstancedMesh(leafGeo, leafMat, leafMatrices.length);
+leafInst.castShadow = true;
+leafInst.receiveShadow = true;
+for (let i = 0; i < leafMatrices.length; i++) {
+leafInst.setMatrixAt(i, leafMatrices[i]);
+leafInst.setColorAt(i, leafColors[i]);
+}
+leafInst.instanceMatrix.needsUpdate = true;
+leafInst.instanceColor.needsUpdate = true;
+scene.add(leafInst);
+const palmFrondMat = new THREE.MeshStandardMaterial({
+color: 0x4c7c32,
+roughness: 0.72,
+side: THREE.DoubleSide
+});
+const palmGroups = [];
+function createPalmTree(x, z, height = 9.5) {
+const y = getTerrainHeight(x, z);
+const g = new THREE.Group();
+g.position.set(x, y - 0.15, z);
+const dir = rng() * Math.PI * 2;
+const curveLen = 1.4 + rng() * 1.4;
+const pts = [];
+for (let i = 0; i <= 5; i++) {
+const t = i / 5;
+pts.push(new THREE.Vector3(
+Math.cos(dir) * Math.pow(t, 1.6) * curveLen,
+t * height,
+Math.sin(dir) * Math.pow(t, 1.6) * curveLen
+));
+}
+const trunk = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, 0.22, 7, false), trunkMat);
+trunk.castShadow = true;
+g.add(trunk);
+const crown = new THREE.Group();
+crown.position.copy(pts[pts.length - 1]);
+const frondCount = 9;
+for (let f = 0; f < frondCount; f++) {
+const fa = (f / frondCount) * Math.PI * 2 + rng() * 0.25;
+const len = 3.2 + rng() * 1.1;
+const fShape = new THREE.Shape();
+fShape.moveTo(0, 0);
+fShape.quadraticCurveTo(len * 0.45, 0.36, len, 0);
+fShape.quadraticCurveTo(len * 0.45, -0.36, 0, 0);
+const fGeo = new THREE.ShapeGeometry(fShape, 7);
+const fp = fGeo.attributes.position;
+for (let k = 0; k < fp.count; k++) {
+const px = fp.getX(k);
+const droop = -Math.pow(px / len, 2.0) * 1.55;
+fp.setZ(k, droop);
+}
